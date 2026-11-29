@@ -18,5 +18,6 @@ deploy/access.caddy
 demo-access.txt
 .ghcr-token
 .deploy-update.sh
+docs/screenshots
 source.tar.gz
 build.log
