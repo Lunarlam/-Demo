@@ -85,6 +85,29 @@ test('内置预算按会话限制，单任务最多24次，配置失败事务回
  assert.throws(()=>store.createRun(p,own,'无配置','model',randomUUID()),/未配置/);assert.equal(store.all('SELECT * FROM runs WHERE project_id=?',p).length,0);assert.equal(store.all('SELECT * FROM messages WHERE project_id=?',p).length,0);delete process.env.BUILTIN_MODEL_ENABLED;
 });
 
+test('ReAct 单任务调用上限 32，普通任务仍为 24',()=>{
+ const prevSession=process.env.BUILTIN_SESSION_DAILY_CALL_LIMIT,prevGlobal=process.env.MODEL_DAILY_CALL_LIMIT;
+ process.env.BUILTIN_SESSION_DAILY_CALL_LIMIT='100000';process.env.MODEL_DAILY_CALL_LIMIT='100000';
+ const made:string[]=[];
+ try{
+  const a=owner();
+  const react=store.createRun(project(a),a,'ReAct','react',randomUUID());made.push(react.id);
+  store.exec('UPDATE runs SET calls=24 WHERE id=?',react.id);
+  store.tx(()=>settings.reserveModelCall(react.id));
+  assert.equal(store.run(react.id).calls,25); // 24 不触发 ReAct 上限，说明单任务 cap 已放宽
+  store.exec('UPDATE runs SET calls=32 WHERE id=?',react.id);
+  assert.throws(()=>store.tx(()=>settings.reserveModelCall(react.id)),/单次/);
+  const normal=store.createRun(project(a),a,'普通','model',randomUUID());made.push(normal.id);
+  store.exec('UPDATE runs SET calls=24 WHERE id=?',normal.id);
+  assert.throws(()=>store.tx(()=>settings.reserveModelCall(normal.id)),/单次/);
+ }finally{
+  // 人为抬高的 calls 会计入全局当日预算（SUM(r.calls)），必须归零，否则污染后续测试。
+  for(const id of made)store.exec('UPDATE runs SET calls=0 WHERE id=?',id);
+  if(prevSession===undefined)delete process.env.BUILTIN_SESSION_DAILY_CALL_LIMIT;else process.env.BUILTIN_SESSION_DAILY_CALL_LIMIT=prevSession;
+  if(prevGlobal===undefined)delete process.env.MODEL_DAILY_CALL_LIMIT;else process.env.MODEL_DAILY_CALL_LIMIT=prevGlobal;
+ }
+});
+
 test('Chat 适配器验证真实 HTTP 工具请求及工具历史',async()=>{
  const p=await provider(()=>chat({role:'assistant',content:null,tool_calls:[tool('connection_check',{ok:true})]}));
  try{assert.equal((await probeModel(p.config)).tools,true);assert.equal(p.requests[0].model,'test-model');const call=modelClient(p.config);const first=await call({messages:[{role:'user',content:'test'}]});await call({messages:[{role:'user',content:'test'},first.message,{role:'tool',tool_call_id:'call-test',content:'{"ok":true}'}]});assert.equal((p.requests.at(-1)!.messages as {role:string}[]).at(-1)?.role,'tool');}finally{await close(p.server);}

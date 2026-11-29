@@ -61,5 +61,5 @@ export function reserveModelCall(runId:string){
   const own=one<{n:number}>('SELECT COALESCE(SUM(r.calls),0) n FROM runs r JOIN run_model_settings m ON r.id=m.run_id WHERE r.created>=? AND m.source=? AND m.owner=?',start,'builtin',row.owner)!.n;
   const limit=Number(process.env.BUILTIN_SESSION_DAILY_CALL_LIMIT||30);if(!Number.isFinite(limit)||limit<=0||own>=limit)throw new AppError('本会话内置模型预算已用完，请配置自己的模型',429);
  }
- const run=one<{calls:number}>('SELECT calls FROM runs WHERE id=?',runId)!;if(run.calls>=24)throw new AppError('单次任务模型调用次数超限',429);exec('UPDATE runs SET calls=calls+1 WHERE id=?',runId);
+ const run=one<{calls:number;mode:string}>('SELECT calls,mode FROM runs WHERE id=?',runId)!;const cap=run.mode==='react'?32:24;if(run.calls>=cap)throw new AppError('单次任务模型调用次数超限',429);exec('UPDATE runs SET calls=calls+1 WHERE id=?',runId);
 }

@@ -6,7 +6,7 @@ import {snapshotAttachments} from './attachments';
 import {type SkillId} from '../lib/skills';
 import { dirname, resolve } from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { AppError, type Project, type Run, type Version, type RunEvent, type Contract, type Files } from '../lib/contracts';
+import { AppError, terminal, type Project, type Run, type Version, type RunEvent, type Contract, type Files } from '../lib/contracts';
 const globalDB=globalThis as typeof globalThis & { builderDB?:DatabaseSync };
 export function db() {
   if (globalDB.builderDB) return globalDB.builderDB;
@@ -47,6 +47,13 @@ export function version(id:string,projectId:string):Version { const v=one<Record
 export function events(id:string,after=0) { return all<RunEvent & {payload:string}>('SELECT * FROM run_events WHERE run_id=? AND seq>? ORDER BY seq LIMIT 500',id,after).map(e=>({...e,payload:JSON.parse(e.payload)})); }
 // Call only from inside a short transaction, so sequence and event commit together.
 export function event(id:string,type:string,payload:Record<string,unknown>) { exec('UPDATE runs SET seq=seq+1 WHERE id=?',id); const r=run(id);exec('INSERT INTO run_events VALUES (?,?,?,?,?)',id,r.seq,type,JSON.stringify(payload),Date.now()); }
+// 运行态观察：已结束任务不再写入；与上一条完全相同的观察不重复写入。返回是否真正写入。
+export function recordObservation(id:string,payload:Record<string,unknown>):boolean {
+  if(terminal(run(id).status))return false;
+  const last=one<{payload:string}>("SELECT payload FROM run_events WHERE run_id=? AND type='runtime.observation' ORDER BY seq DESC LIMIT 1",id);
+  if(last){try{const prev=JSON.parse(last.payload);const keys=Object.keys(payload);if(keys.every(key=>prev[key]===payload[key])&&Object.keys(prev).length===keys.length)return false;}catch{}}
+  event(id,'runtime.observation',payload);return true;
+}
 export function checkLease(id:string,fence:number) { const r=run(id);if(r.fence!==fence || r.lease<Date.now() || ['completed','failed','cancelled'].includes(r.status)) throw new AppError('任务租约失效',409);if(r.cancel)throw new AppError('任务已取消',409);return r; }
 export function checkpoint(id:string,fence:number,files:Files,plan?:unknown) {tx(()=>{checkLease(id,fence);exec('UPDATE runs SET files=?,plan=COALESCE(?,plan) WHERE id=?',JSON.stringify(files),plan ? JSON.stringify(plan):null,id);});}
 export function createRun(projectId:string,owner:string,prompt:string,mode:'demo'|'model'|'react',key:string,skills?:SkillId[],attachments:string[]=[]) {

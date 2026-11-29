@@ -8,7 +8,7 @@ cd /opt/forma
 
 REMOTE=''
 for _ in 1 2 3; do
-  REMOTE=$(timeout 60 git ls-remote https://github.com/Lunarlam/-Demo.git refs/heads/main 2>/dev/null | cut -f1 || true)
+  REMOTE=$(timeout 120 git ls-remote https://github.com/Lunarlam/-Demo.git refs/heads/main 2>/dev/null | cut -f1 || true)
   if [ -n "$REMOTE" ]; then break; fi
   sleep 3
 done

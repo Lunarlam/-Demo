@@ -61,6 +61,30 @@ test('Run 去重、单任务约束与事务回滚', () => {
  assert.throws(() => store.project(id,randomUUID()), /项目不存在/);
 });
 
+test('运行态观察：重复写入去重、已结束任务不再写入', () => {
+ const id = project();
+ const job = store.createRun(id,owner,'任务','demo',randomUUID());
+ const payload = {versionId:randomUUID(),status:'ready',message:'',dom:'已载入',nodes:2};
+ const observations = () => store.all("SELECT * FROM run_events WHERE run_id=? AND type='runtime.observation'",job.id);
+ // 运行中任务：首次写入成功
+ assert.equal(store.tx(()=>store.recordObservation(job.id,payload)),true);
+ assert.equal(observations().length,1);
+ // 完全相同的内容不重复写入，seq 不推进
+ const seqAfterFirst = store.run(job.id).seq;
+ assert.equal(store.tx(()=>store.recordObservation(job.id,{...payload})),false);
+ assert.equal(observations().length,1);
+ assert.equal(store.run(job.id).seq,seqAfterFirst);
+ // 内容变化才写入新观察
+ assert.equal(store.tx(()=>store.recordObservation(job.id,{...payload,status:'error',message:'运行错误'})),true);
+ assert.equal(observations().length,2);
+ // 已结束任务的刷新不再堆积事件
+ store.exec('UPDATE runs SET status=? WHERE id=?','completed',job.id);
+ const seqAfterLast = store.run(job.id).seq;
+ assert.equal(store.tx(()=>store.recordObservation(job.id,{...payload,dom:'刷新后的页面'})),false);
+ assert.equal(observations().length,2);
+ assert.equal(store.run(job.id).seq,seqAfterLast);
+});
+
 test('LangGraph 完成版本提交，事件连续且支持游标恢复', async () => {
  const id = project();
  const job = store.createRun(id,owner,'创建任务看板','demo',randomUUID());

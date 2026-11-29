@@ -48,7 +48,7 @@ pnpm worker
 - 每个 Run 固定创建时的模型配置，后续更改不会影响已经排队/执行的任务。
 - 自配密钥经服务端代理调用，以 AES-256-GCM 加密保存到 SQLite；本地加密主密钥为 .data/model-secrets.key，权限 0600。不是 OS Keychain 或托管密钥服务。完成、失败和取消任务会清除 Run 级密文；会话设置保留至用户删除。
 - 自配接口只接受公网 HTTPS 标准端口。逐次 DNS 校验并固定连接 IP，禁止私网和重定向，保持 TLS 证书校验。
-- 默认内置全局 80 次/UTC 日、每会话 30 次/UTC 日；自配每会话 80 次/UTC 日。单 Run 最多24次模型调用，最多60次工具尝试、两次修复。连接测试另有限额（每20秒一次、每来源每会话10次/UTC 日、内置全局40次/UTC 日）。失败请求同样计入预算。
+- 默认内置全局 80 次/UTC 日、每会话 30 次/UTC 日；自配每会话 80 次/UTC 日。单 Run 模型调用上限：兼容（`model`）路径 24 次、ReAct（`react`）路径 32 次（16 步 × 每步最多 2 次截断扩容重试），与步数上限自洽，避免生成尚未 commit 就撞到预算；兼容路径另限最多60次工具尝试、两次修复。连接测试另有限额（每20秒一次、每来源每会话10次/UTC 日、内置全局40次/UTC 日）。失败请求同样计入预算。
 
 内置默认使用 DeepSeek 官方 deepseek-v4-pro、chat 协议和 high 深度思考。DeepSeek 请求使用 max_tokens 并保留完整 reasoning_content 工具历史；连接探测采用 auto 工具选择。其他供应商只有显式开启时才发送思考参数，需要对应接口支持；none 不保证关闭所有供应商的默认思考。
 
@@ -99,6 +99,11 @@ pnpm build
 
 ### 验证记录（注明版本范围）
 
+#### ReAct 循环预算收敛与运行态观察去重（2026-11-29）
+
+- 51 项核心/模型/导航/附件测试通过（含新增「运行态观察去重与终态门控」「ReAct 单任务上限 32 / 普通 24」两例）；`pnpm typecheck` 与 `pnpm build` 均通过。改动仅为参数/边界与文档，未新增依赖、未改 Agent 主流程、未调用真实模型。
+- 本轮未重跑浏览器 E2E；观察上报的去重与终态门控由上述定向单测覆盖。真实供应商下 ReAct 主流程的验收以 REPORT / 线上运行记录为准，不以模拟协议测试冒充线上验收。
+
 #### 最新附件与按需 Skills 版本（2026-11-29）
 
 - 45项完整核心/模型/导航/附件测试通过；随后类型检查与附件/Skills定向测试通过。干净副本冻结锁文件安装、生产构建和类型检查通过。
@@ -125,7 +130,7 @@ pnpm build
 ## 技术结构
 
 - UI：Next.js App Router + React，双栏工作区、Preview / Code / Version、手机预览。
-- Agent（生产路径）：显式 ReAct 循环。每次模型调用必须输出一个 `react_step`，包含用户可见的 Thought、Action 和参数；平台执行动作后把 Observation 追加回模型消息，并持久化 `react.thought / react.action / react.observation / react.final` 事件。模型可动态选择 plan、load_skill、read/write/delete_files、build_preview、observe_runtime、commit，最多 20 步。
+- Agent（生产路径）：显式 ReAct 循环。每次模型调用必须输出一个 `react_step`，包含用户可见的 Thought、Action 和参数；平台执行动作后把 Observation 追加回模型消息，并持久化 `react.thought / react.action / react.observation / react.final` 事件。模型可动态选择 plan、load_skill、read/write/delete_files、build_preview、observe_runtime、commit，最多 16 步。
 - 兼容模式：`model` 保留 LangGraph `StateGraph` 的 Planner → Builder → Verifier → Commit；`demo` 使用固定样例。生产 UI 默认创建 `react` 模式，不使用 `createReactAgent`、多 Agent 或 shell 执行器。
 - 基础工具：只操作虚拟源码，不提供 shell、SQL 或安装依赖；固定 React 依赖、数据 SDK 与路径/容量/依赖白名单。可选 MCP 连接器属于另一层远程权限边界，不能据此宣称所有工具均无网络或写入能力；本轮未完成连接器权限审计。
 - 编译：TypeScript 语义检查 + esbuild，固定 React 依赖与数据 SDK。
@@ -146,7 +151,7 @@ pnpm build
 - iframe 为不透明来源，仅 allow-scripts allow-forms，**不允许 allow-same-origin、弹窗或顶层导航**。
 - allow-forms 仅用于触发表单交互；Runner CSP 的 form-action 'none' 禁止浏览器原生提交，connect-src 'none' 禁止直接联网。
 - 预览通过每个 iframe 专用 MessagePort 请求平台 CRUD；服务端再次检查会话归属、版本、契约和 revision。源码/产物不包含模型或数据库凭据。
-- 运行态观察由 Runner 通过同一 MessagePort 回报 ready/error、可见文本摘要和交互节点数，经 `/api/runs/:id/observe` 校验会话、项目归属和版本后写入 `run_events`；ReAct 的 `observe_runtime` 动作读取这些观察作为后续决策上下文。
+- 运行态观察由 Runner 通过同一 MessagePort 回报 ready/error、可见文本摘要和交互节点数，经 `/api/runs/:id/observe` 校验会话、项目归属和版本后写入 `run_events`；ReAct 的 `observe_runtime` 动作读取这些观察作为后续决策上下文。观察是对**已保存版本**的历史反馈，不是当前草稿的实时状态：仅在任务运行中上报（前端只对 active run 传 `runId`），已结束任务不再写入，且内容与上一条完全相同的观察不重复写入，避免空闲反复刷新预览时堆积事件、推进事件序号。
 - iframe/CSP **不是 CPU/内存隔离**，也不是经过完整审计的 hostile-code 多租户沙箱。不要直接把此基础版开放为匿名公共服务。
 - 类型与构建通过不代表任意模型生成应用的业务验收通过；报告保留 business: not_tested。当前没有自动截图、DOM 驱动或业务测试工具，业务功能仍由用户按 plan.checks 在预览中验收。
 - Stop 每500ms检查取消状态，并向模型 HTTP 请求传递 AbortSignal；也在工具/提交边界检查取消与租约。TypeScript/esbuild 编译没有进程级强制终止。任务时限10分钟，不是 CPU/内存配额。

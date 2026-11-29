@@ -2,7 +2,7 @@ import { z, ZodError } from 'zod';
 import { randomUUID } from 'node:crypto';
 import { AppError, terminal, validateData } from '../../../lib/contracts';
 import { session, csrf, body } from '../../../server/session';
-import { project, all, one, exec, tx, run, version, events, event, createRun } from '../../../server/db';
+import { project, all, one, exec, tx, run, version, events, createRun, recordObservation } from '../../../server/db';
 import {modelStatus,saveModelSettings,clearCustom,candidate} from '../../../server/model-settings';
 import {modelConfigSchema} from '../../../lib/models';
 import {probeModel} from '../../../agent/model-client';
@@ -108,7 +108,7 @@ async function route(request:Request,context:Context){
    const r=run(id);project(r.project_id,owner);
    if(action==='observe'&&request.method==='POST'){
     const a=z.object({versionId:z.string().uuid(),status:z.enum(['ready','error']),message:z.string().max(2000).default(''),dom:z.string().max(1200).default(''),nodes:z.number().int().min(0).max(1000).default(0)}).strict().parse(await body(request));
-    return tx(()=>{version(a.versionId,r.project_id);event(id,'runtime.observation',{versionId:a.versionId,status:a.status,message:a.message,dom:a.dom,nodes:a.nodes});return json({ok:true});});
+    return tx(()=>{version(a.versionId,r.project_id);const written=recordObservation(id,{versionId:a.versionId,status:a.status,message:a.message,dom:a.dom,nodes:a.nodes});return json({ok:true,written});});
    }
    if(action==='cancel'&&request.method==='POST')return tx(()=>{if(!terminal(r.status))exec('UPDATE runs SET cancel=1 WHERE id=?',id);return json({requested:true});});
    if(action==='events'&&request.method==='GET'){

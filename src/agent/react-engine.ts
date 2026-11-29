@@ -24,6 +24,9 @@ export interface ReActContext {
   maxTokens:number;
 }
 
+// 16 步 × 每步最多 2 次模型调用（截断重试一次）= 32，与 react 模式的单任务调用上限一致。
+const MAX_REACT_STEPS=16;
+
 export async function runReAct(ctx:ReActContext){
   const {job,call,emit,status,guard,display,loadSkill,fence,abort,maxTokens}=ctx;
   const id=job.id,messages=ctx.messages;
@@ -91,20 +94,25 @@ export async function runReAct(ctx:ReActContext){
   };
   const cancellation=setInterval(()=>{try{guard();}catch{abort();}},500);
   try{
-    for(let step=1;step<=20;step++){
+    for(let step=1;step<=MAX_REACT_STEPS;step++){
       guard();const result=await call({messages,tools:[reactTool] as OpenAI.Chat.Completions.ChatCompletionTool[],tool_choice:{type:'function',function:{name:'react_step'}},parallel_tool_calls:false,max_completion_tokens:maxTokens});
-      const msg=result.message;if(!msg)throw new AppError('模型返回为空');messages.push(msg);
+      const msg=result.message;if(!msg)throw new AppError('模型返回为空');
+      if(msg.tool_calls&&msg.tool_calls.length>1)msg.tool_calls=msg.tool_calls.slice(0,1);
+      messages.push(msg);
       if(msg.content)emit('assistant.summary',{text:display(msg.content)});
       const toolCall=msg.tool_calls?.[0];
-      if(!toolCall||toolCall.type!=='function'||toolCall.function.name!=='react_step'){messages.push({role:'user',content:'必须调用 react_step 执行一个动作；普通文字回复不能完成任务。'});continue;}
+      if(!toolCall||toolCall.type!=='function'||toolCall.function.name!=='react_step'){
+       if(toolCall)messages.push({role:'tool',tool_call_id:toolCall.id||randomUUID(),content:JSON.stringify({error:'必须只调用 react_step 执行一个动作'})});
+       messages.push({role:'user',content:'必须调用 react_step 执行一个动作；普通文字回复不能完成任务。'});continue;
+      }
       const callId=toolCall.id||randomUUID();let stepValue:z.infer<typeof stepSchema>;
       try{stepValue=stepSchema.parse(JSON.parse(toolCall.function.arguments));}
-      catch(e){const error=e instanceof Error?e.message:'ReAct 动作格式不正确';emit('react.observation',{step,action:'react_step',ok:false,observation:{error}});messages.push({role:'user',content:'上一步动作格式不正确：'+error+'。请重新调用 react_step。'});continue;}
+      catch(e){const error=e instanceof Error?e.message:'ReAct 动作格式不正确';emit('react.observation',{step,action:'react_step',ok:false,observation:{error}});messages.push({role:'tool',tool_call_id:callId,content:JSON.stringify({error})});messages.push({role:'user',content:'上一步动作格式不正确：'+error+'。请重新调用 react_step。'});continue;}
       emit('react.thought',{step,thought:display(stepValue.thought)});
       const observation=await perform(stepValue,callId,step);
       messages.push({role:'tool',tool_call_id:callId,content:JSON.stringify(observation)});
       if(done)return;
     }
   }finally{clearInterval(cancellation);}
-  throw new AppError('ReAct 循环达到上限，未完成生成');
+  throw new AppError('ReAct 循环达到 '+MAX_REACT_STEPS+' 步上限，未完成生成');
 }
