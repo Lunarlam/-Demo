@@ -1,0 +1,15 @@
+node_modules/
+.next*/
+.data/
+.env*
+!.env.example
+*.tsbuildinfo
+*.log
+playwright-report/
+test-results/
+.ui-*/
+.playwright-cli/
+.deploy-*/
+data/
+deploy/access.caddy
+demo-access.txt

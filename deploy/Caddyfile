@@ -1,0 +1,19 @@
+{
+  default_sni {$PUBLIC_HOST}
+}
+https://{$PUBLIC_HOST} {
+  tls {
+    issuer acme {
+      dir https://acme-v02.api.letsencrypt.org/directory
+      profile shortlived
+      disable_tlsalpn_challenge
+    }
+  }
+  import /etc/caddy/access.caddy
+  request_body {
+    max_size 3MB
+  }
+  reverse_proxy web:3000 {
+    flush_interval -1
+  }
+}

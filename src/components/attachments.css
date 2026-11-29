@@ -1,0 +1,15 @@
+.attachment-file-input{display:none}
+.attachment-trigger{display:grid;place-items:center;min-width:36px;min-height:36px;padding:6px;border:1px solid #53515f;border-radius:8px;background:transparent;color:#e6e4ee;cursor:pointer}
+.attachment-trigger:disabled,.attachment-list button:disabled{opacity:.5;cursor:not-allowed}
+.attachment-list{display:flex;flex-wrap:wrap;gap:8px;list-style:none;margin:0 0 12px;padding:0}
+.attachment-list li{display:flex;align-items:center;gap:8px;min-width:0;max-width:100%;padding:8px;border:1px solid #5d586d;border-radius:8px;background:#2d2935;color:#e6e1f0}
+.attachment-list li>span{min-width:0;flex:1}
+.attachment-list strong{display:block;max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}
+.attachment-list small{display:block;margin-top:3px;color:#bcb5ca;font-size:10px}
+.attachment-list button{display:grid;place-items:center;min-width:32px;min-height:32px;border:0;background:transparent;color:inherit;cursor:pointer}
+.attachment-error{color:#f4b5b9;font-size:12px;line-height:1.6;margin:0 0 10px}
+.attachment-progress{font-size:12px;color:#c6bdd6;margin:0 0 10px}
+.message-attachments{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0;padding:0;list-style:none}
+.message-attachments li{border:1px solid #5d586d;border-radius:6px;padding:5px 8px;font-size:11px;color:#cbc3d8;overflow-wrap:anywhere}
+.attachment-trigger:focus-visible,.attachment-list button:focus-visible{outline:2px solid #baaaff;outline-offset:2px}
+@media(max-width:700px){.attachment-trigger,.attachment-list button{min-width:44px;min-height:44px}.attachment-list{flex-direction:column}.attachment-list strong{max-width:100%}}

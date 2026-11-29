@@ -1,0 +1,7 @@
+{
+  "repository": "https://github.com/vercel-labs/agent-skills",
+  "revision": "5a37a6329fbad3666c3207392a6a7c0110e92efb",
+  "path": "skills/composition-patterns",
+  "license": "MIT",
+  "skillSha256": "e38e0eaa609316b10423a9a138ed95e35099accd3f735585295c8a8f165c28a3"
+}

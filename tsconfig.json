@@ -1,0 +1,56 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": [
+      "dom",
+      "dom.iterable",
+      "es2022"
+    ],
+    "allowJs": true,
+    "skipLibCheck": true,
+    "strict": true,
+    "noEmit": true,
+    "esModuleInterop": true,
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "jsx": "react-jsx",
+    "incremental": true,
+    "plugins": [
+      {
+        "name": "next"
+      }
+    ],
+    "paths": {
+      "@/*": [
+        "./src/*"
+      ]
+    }
+  },
+  "include": [
+    "next-env.d.ts",
+    "**/*.ts",
+    "**/*.tsx",
+    ".next/types/**/*.ts",
+    ".next/dev/types/**/*.ts",
+    ".next-dev/types/**/*.ts",
+    ".next-dev/dev/types/**/*.ts",
+    ".next-design/types/**/*.ts",
+    ".next-design/dev/types/**/*.ts",
+    ".next-polish/types/**/*.ts",
+    ".next-polish/dev/types/**/*.ts",
+    ".next-polish-final/types/**/*.ts",
+    ".next-polish-final/dev/types/**/*.ts",
+    ".next-responsive-release-20261129/types/**/*.ts",
+    ".next-responsive-release-20261129/dev/types/**/*.ts",
+    ".next-composer-polish-20261129/types/**/*.ts",
+    ".next-composer-polish-20261129/dev/types/**/*.ts",
+    ".next-templates-20261129/types/**/*.ts",
+    ".next-templates-20261129/dev/types/**/*.ts"
+  ],
+  "exclude": [
+    "node_modules",
+    ".data"
+  ]
+}

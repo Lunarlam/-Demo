@@ -1,0 +1,5 @@
+.file-tree>.source-entry{padding:0;font-size:12px;display:block;color:inherit}
+.source-folder{display:flex;align-items:center;gap:6px;min-height:30px;color:#a9a5b8;font-size:11px}
+.file-tree .source-entry button{width:100%;min-height:40px;overflow:hidden;text-align:left}
+.source-entry button>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.source-entry svg{flex-shrink:0}

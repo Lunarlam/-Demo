@@ -1,0 +1,44 @@
+.composer .composer-model.mode-row{max-width:calc(100% - 46px);flex-wrap:wrap;gap:6px}
+.skills-trigger{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:5px 8px;border:1px solid #53515f;border-radius:8px;background:transparent;color:#e6e4ee;font-size:11px;white-space:nowrap;cursor:pointer}
+.skills-trigger>span{font-size:10px;background:#35333f;padding:1px 5px;border-radius:4px;color:#c9c4df}
+.skills-trigger:disabled,.skill-tags button:disabled{opacity:.5;cursor:not-allowed}
+.skill-tags{display:flex;flex-wrap:wrap;gap:6px;padding:0 0 10px}
+.skill-tags button{display:inline-flex;align-items:center;gap:6px;min-height:32px;max-width:100%;border:1px solid #666078;border-radius:6px;background:#393246;color:#e7defb;padding:5px 8px;font-size:12px;cursor:pointer;overflow-wrap:anywhere}
+.skills-picker,.skills-import{box-sizing:border-box;border:1px solid #51515c;border-radius:14px;background:#23232b;color:#eeedf4;box-shadow:0 16px 60px #0008}
+.skills-picker{position:fixed;inset:auto;margin:0;left:var(--picker-left,16px);top:var(--picker-top,16px);width:min(420px,calc(100vw - 32px));max-height:min(440px,calc(100dvh - 32px));padding:0;overflow:auto;overscroll-behavior:contain}
+.skills-picker:popover-open,.skills-picker[open]{display:flex;flex-direction:column}
+.skills-picker header{display:flex;align-items:center;gap:8px;padding:12px;border-bottom:1px solid #42414d}
+.skills-search{--search-line:#45464e;display:flex;align-items:center;gap:9px;flex:1;min-width:0;min-height:40px;padding:8px 11px;border:1px solid var(--search-line);border-radius:var(--radius-control,10px);background:#2c2d32;color:#a6a7b0}
+.skills-search:focus-within{--search-line:#80818c}
+.skills-search:has(input:focus-visible){--search-line:#9799a4;outline:2px solid #9799a4;outline-offset:2px}
+.skills-picker .skills-search input{min-width:0;width:100%;flex:1;padding:0;background:transparent;border:0;border-radius:0;color:#e9e9ed;font:inherit;font-size:14px;line-height:1.5;caret-color:#e9e9ed}
+.skills-picker .skills-search input::placeholder{color:#91929c}
+.skills-picker .skills-search input:focus,.skills-picker .skills-search input:focus-visible{outline:none;box-shadow:none}
+@media(max-width:700px){.skills-picker .skills-search input{font-size:16px}.skills-search{min-height:44px}}
+.skills-picker header button,.skills-import header button{display:grid;place-items:center;min-width:44px;min-height:44px;border:0;background:transparent;color:inherit;cursor:pointer}
+.skills-picker>p{font-size:11px;line-height:1.6;color:#c3c0cd;margin:8px 14px}
+.skills-picker ul{list-style:none;margin:0;padding:0 6px;overflow:auto;min-height:0}
+.skills-picker li>button{display:flex;align-items:center;text-align:left;gap:10px;width:100%;min-height:72px;border:0;border-radius:8px;background:transparent;color:inherit;padding:10px;font:inherit;cursor:pointer}
+.skills-picker li>button:hover,.skills-picker li>button[aria-pressed=true]{background:#36313f}
+.skills-picker li>button>span:not(.skill-avatar){flex:1;min-width:0}
+.skills-picker strong,.skills-picker li span>span,.skills-picker small{display:block}
+.skills-picker strong{font-size:13px;font-weight:600;overflow-wrap:anywhere}
+.skills-picker li span>span{font-size:12px;line-height:1.5;color:#c3c0cd;margin-top:4px}
+.skills-picker small{font-size:10px;color:#a6a1b3;margin-top:4px}
+.skill-avatar{display:grid;place-items:center;width:28px;height:28px;flex-shrink:0;border-radius:50%;background:#71628f;color:white;font-size:12px}
+.skills-picker footer{display:flex;justify-content:space-between;gap:8px;padding:8px;border-top:1px solid #42414d}
+.skills-picker footer button{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:8px;border:0;border-radius:8px;background:transparent;color:inherit;font:inherit;font-size:12px;cursor:pointer}
+.skills-import{width:min(560px,calc(100vw - 32px));max-height:calc(100dvh - 32px);padding:20px;overflow:auto}
+.skills-import::backdrop{background:#08090bb8}
+.skills-import header{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.skills-import h2{font-size:20px;margin:0}
+.skills-import p,.skills-import footer span{font-size:12px;line-height:1.7;color:#c3c0cd}
+.skills-import label{display:block;font-size:12px;margin-top:16px}
+.skills-import input,.skills-import textarea{display:block;box-sizing:border-box;width:100%;font:inherit;font-size:16px;margin-top:8px;color:inherit;background:#1a1a21;border:1px solid #6e687d;border-radius:8px;padding:10px}
+.skills-import textarea{resize:vertical;min-height:120px}
+.skills-import footer{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:18px}
+.skills-import footer button{min-height:44px;padding:10px 14px;background:#8270de;border:0;border-radius:8px;color:white;white-space:nowrap;cursor:pointer}
+.skills-import button:disabled{opacity:.5;cursor:not-allowed}
+.skills-picker button:focus-visible,.skills-picker input:focus-visible,.skills-import button:focus-visible,.skills-import input:focus-visible,.skills-import textarea:focus-visible,.skills-trigger:focus-visible,.skill-tags button:focus-visible{outline:2px solid #baaaff;outline-offset:2px}
+.skills-import [role=alert],.skills-picker [role=alert]{color:#f4b5b9}
+@media(max-width:700px){.skills-trigger,.skill-tags button{min-height:44px}.composer-bottom .composer-hint{display:none}.skills-import{padding:16px}.skills-import footer{align-items:flex-start;flex-direction:column}}
