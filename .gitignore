@@ -14,3 +14,4 @@ data/
 deploy/access.caddy
 demo-access.txt
 .ghcr-token
+.deploy-update.sh
