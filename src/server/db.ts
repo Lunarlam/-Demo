@@ -49,7 +49,7 @@ export function events(id:string,after=0) { return all<RunEvent & {payload:strin
 export function event(id:string,type:string,payload:Record<string,unknown>) { exec('UPDATE runs SET seq=seq+1 WHERE id=?',id); const r=run(id);exec('INSERT INTO run_events VALUES (?,?,?,?,?)',id,r.seq,type,JSON.stringify(payload),Date.now()); }
 export function checkLease(id:string,fence:number) { const r=run(id);if(r.fence!==fence || r.lease<Date.now() || ['completed','failed','cancelled'].includes(r.status)) throw new AppError('任务租约失效',409);if(r.cancel)throw new AppError('任务已取消',409);return r; }
 export function checkpoint(id:string,fence:number,files:Files,plan?:unknown) {tx(()=>{checkLease(id,fence);exec('UPDATE runs SET files=?,plan=COALESCE(?,plan) WHERE id=?',JSON.stringify(files),plan ? JSON.stringify(plan):null,id);});}
-export function createRun(projectId:string,owner:string,prompt:string,mode:'demo'|'model',key:string,skills?:SkillId[],attachments:string[]=[]) {
+export function createRun(projectId:string,owner:string,prompt:string,mode:'demo'|'model'|'react',key:string,skills?:SkillId[],attachments:string[]=[]) {
   return tx(()=>{const p=project(projectId,owner);const existing=one<Run>('SELECT * FROM runs WHERE project_id=? AND request_key=?',p.id,key);if(existing)return existing;
     if(one('SELECT id FROM runs WHERE project_id=? AND status NOT IN (?,?,?)',p.id,'completed','failed','cancelled'))throw new AppError('已有任务在执行，请等待或停止',409);
     if((one<{n:number}>('SELECT COUNT(*) n FROM runs WHERE project_id=?',p.id)?.n||0)>=100)throw new AppError('基础版每项目最多 100 次请求',429);
@@ -58,8 +58,8 @@ export function createRun(projectId:string,owner:string,prompt:string,mode:'demo
     const snapshot=snapshotRunSkills(skills,owner);
     exec('INSERT INTO run_skill_snapshots VALUES (?,?)',id,JSON.stringify(snapshot));
     exec('UPDATE runs SET skill_ids=? WHERE id=?',JSON.stringify(snapshot.selected),id);
-    exec('INSERT INTO run_attachment_snapshots VALUES (?,?)',id,JSON.stringify(snapshotAttachments(owner,attachments,mode==='model')));
-    if(mode==='model')snapshotModel(id,owner);
+    exec('INSERT INTO run_attachment_snapshots VALUES (?,?)',id,JSON.stringify(snapshotAttachments(owner,attachments,mode!=='demo')));
+    if(mode!=='demo')snapshotModel(id,owner);
     exec('INSERT INTO messages VALUES (?,?,?,?,?,?)',randomUUID(),p.id,'user',prompt,id,Date.now());event(id,'run.status',{status:'queued'});return run(id);
   });
 }

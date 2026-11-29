@@ -2,7 +2,7 @@ import { z, ZodError } from 'zod';
 import { randomUUID } from 'node:crypto';
 import { AppError, terminal, validateData } from '../../../lib/contracts';
 import { session, csrf, body } from '../../../server/session';
-import { project, all, one, exec, tx, run, version, events, createRun } from '../../../server/db';
+import { project, all, one, exec, tx, run, version, events, event, createRun } from '../../../server/db';
 import {modelStatus,saveModelSettings,clearCustom,candidate} from '../../../server/model-settings';
 import {modelConfigSchema} from '../../../lib/models';
 import {probeModel} from '../../../agent/model-client';
@@ -14,7 +14,7 @@ import {attachmentSelectionSchema,maxAttachmentBytes} from '../../../lib/attachm
 import {uploadAttachment,projectAttachments,snapshotAttachments} from '../../../server/attachments';
 import {navigation,defaultSpace,space,folder,createSpace,renameSpace,createFolder,renameFolder,deleteFolder,projectLocation,placeProject,visitProject} from '../../../server/navigation';
 import {navigationName,locationInput} from '../../../lib/navigation';
-const generationSchema=z.object({prompt:z.string().trim().min(1).max(4000),mode:z.enum(['demo','model']),requestKey:z.string().uuid(),skills:skillSelectionSchema.optional(),attachments:attachmentSelectionSchema.optional().default([])}).strict();
+const generationSchema=z.object({prompt:z.string().trim().min(1).max(4000),mode:z.enum(['demo','model','react']),requestKey:z.string().uuid(),skills:skillSelectionSchema.optional(),attachments:attachmentSelectionSchema.optional().default([])}).strict();
 export const runtime='nodejs';export const dynamic='force-dynamic';
 const json=(value:unknown,status=200)=>Response.json(value,{status,headers:{'Cache-Control':'no-store'}});
 type Context={params:Promise<{path:string[]}>};
@@ -75,8 +75,8 @@ async function route(request:Request,context:Context){
   }
   if(resource==='projects'&&!id){
    if(request.method==='GET')return json(all('SELECT id,title,head,updated FROM projects WHERE owner=? ORDER BY updated DESC',owner));
-   const a=generationSchema.extend({workspaceId:z.string().uuid().optional(),folderId:z.string().uuid().nullable().optional()}).parse(await body(request));if(a.mode==='model'&&!modelStatus(owner).modelConfigured)throw new AppError('真实模型尚未配置',503);
-   snapshotAttachments(owner,a.attachments,a.mode==='model');
+   const a=generationSchema.extend({workspaceId:z.string().uuid().optional(),folderId:z.string().uuid().nullable().optional()}).parse(await body(request));if(a.mode!=='demo'&&!modelStatus(owner).modelConfigured)throw new AppError('真实模型尚未配置',503);
+   snapshotAttachments(owner,a.attachments,a.mode!=='demo');
    const target=a.workspaceId?space(a.workspaceId,owner):defaultSpace(owner);if(a.folderId)folder(a.folderId,target.id);
    return tx(()=>{if((one<{n:number}>('SELECT COUNT(*) n FROM projects WHERE owner=?',owner)?.n||0)>=30)throw new AppError('基础版最多创建 30 个项目',429);const pid=randomUUID();exec('INSERT INTO projects(id,owner,title,updated) VALUES (?,?,?,?)',pid,owner,a.prompt.slice(0,40),Date.now());exec('INSERT INTO project_locations(project_id,workspace_id,folder_id,visited) VALUES (?,?,?,?)',pid,target.id,a.folderId||null,Date.now());return json({projectId:pid});});
   }
@@ -87,7 +87,7 @@ async function route(request:Request,context:Context){
    if(action==='move'&&request.method==='POST'){const a=locationInput.parse(await body(request));return json(placeProject(owner,id,a.workspaceId,a.folderId));}
    if(action==='rename'&&request.method==='POST'){const a=z.object({name:navigationName}).strict().parse(await body(request));exec('UPDATE projects SET title=? WHERE id=? AND owner=?',a.name,id,owner);return json(project(id,owner));}
    if(request.method==='GET'&&!action)return json({project:p,attachments:projectAttachments(id),messages:all('SELECT id,role,content,run_id,created FROM messages WHERE project_id=? ORDER BY created',id),runs:all('SELECT * FROM runs WHERE project_id=? ORDER BY created',id),events:all<{payload:string}>('SELECT e.* FROM run_events e JOIN runs r ON e.run_id=r.id WHERE r.project_id=? ORDER BY r.created,e.seq',id).map(e=>({...e,payload:JSON.parse(e.payload)})),versions:all('SELECT id,project_id,parent,label,report,mode,created FROM versions WHERE project_id=? ORDER BY created DESC',id).map((v)=>({...v as object,report:JSON.parse((v as {report:string}).report)}))});
-   if(action==='runs'&&request.method==='POST'){const a=generationSchema.parse(await body(request));if(a.mode==='model'&&!modelStatus(owner).modelConfigured)throw new AppError('真实模型尚未配置',503);return json(createRun(id,owner,a.prompt,a.mode,a.requestKey,a.skills,a.attachments));}
+   if(action==='runs'&&request.method==='POST'){const a=generationSchema.parse(await body(request));if(a.mode!=='demo'&&!modelStatus(owner).modelConfigured)throw new AppError('真实模型尚未配置',503);return json(createRun(id,owner,a.prompt,a.mode,a.requestKey,a.skills,a.attachments));}
    if(action==='versions'&&subId&&request.method==='GET')return json(version(subId,id));
    if(action==='restore'&&request.method==='POST'){
     const a=z.object({versionId:z.string().uuid()}).strict().parse(await body(request));return tx(()=>{project(id,owner);if(one('SELECT id FROM runs WHERE project_id=? AND status NOT IN (?,?,?)',id,'completed','failed','cancelled'))throw new AppError('请先等待任务结束',409);const v=version(a.versionId,id);const vid=randomUUID();exec('INSERT INTO versions VALUES (?,?,?,?,?,?,?,?,?,?,?)',vid,id,p.head,null,'恢复 · '+v.label,JSON.stringify(v.files),JSON.stringify(v.artifact),JSON.stringify(v.contract),JSON.stringify(v.report),v.mode,Date.now());exec('UPDATE projects SET head=?,updated=? WHERE id=?',vid,Date.now(),id);return json({versionId:vid});});
@@ -106,6 +106,10 @@ async function route(request:Request,context:Context){
   }
   if(resource==='runs'&&id){
    const r=run(id);project(r.project_id,owner);
+   if(action==='observe'&&request.method==='POST'){
+    const a=z.object({versionId:z.string().uuid(),status:z.enum(['ready','error']),message:z.string().max(2000).default(''),dom:z.string().max(1200).default(''),nodes:z.number().int().min(0).max(1000).default(0)}).strict().parse(await body(request));
+    return tx(()=>{version(a.versionId,r.project_id);event(id,'runtime.observation',{versionId:a.versionId,status:a.status,message:a.message,dom:a.dom,nodes:a.nodes});return json({ok:true});});
+   }
    if(action==='cancel'&&request.method==='POST')return tx(()=>{if(!terminal(r.status))exec('UPDATE runs SET cancel=1 WHERE id=?',id);return json({requested:true});});
    if(action==='events'&&request.method==='GET'){
     let cursor=Number(request.headers.get('last-event-id')||new URL(request.url).searchParams.get('after')||0);if(!Number.isSafeInteger(cursor)||cursor<0)throw new AppError('无效事件序号');

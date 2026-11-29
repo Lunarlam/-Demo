@@ -119,3 +119,26 @@ a.template-source:hover {color:#d8c8ff;text-decoration:underline;}
   .template-card {grid-template-columns:minmax(0,1fr);grid-template-areas:"media" "title" "desc" "meta" "action";}
   .template-use {justify-self:stretch;margin:12px 18px 18px;}
 }
+
+.discovery-gallery {container:discovery / inline-size;}
+.project-grid.discovery-grid {grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:20px;}
+.preview-card {container:card / inline-size;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto 1fr auto;grid-template-areas:"media" "title" "desc" "footer";border:1px solid #303039;border-radius:12px;background:#1b1c22;overflow:clip;}
+.preview-card>svg.template-preview-art {grid-area:media;display:block;width:100%;height:auto;aspect-ratio:8/5;background:#202329;border-bottom:1px solid #303039;}
+.preview-card>h3 {grid-area:title;margin:18px 18px 6px;color:#e8e3ef;font-size:15px;font-weight:600;line-height:1.4;}
+.preview-card>p {grid-area:desc;margin:0 18px;color:#a19aaa;font-size:11px;line-height:1.7;}
+.preview-card>footer {grid-area:footer;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:18px;padding:12px 18px;border-top:1px solid #ffffff0d;}
+.preview-card>footer .card-tag {flex:none;}
+.preview-card .preview-use {display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:36px;padding:8px 11px;border:1px solid #5b5274;border-radius:8px;background:#3a3546;color:#eee7ff;font-size:11px;white-space:nowrap;}
+.preview-card .preview-use:hover:not(:disabled) {background:#4b4260;border-color:#7b6a9b;color:#fff;}
+.preview-card:has(button:hover) {border-color:#766687;}
+.preview-card:has(button:focus-visible) {outline:2px solid var(--accent);outline-offset:3px;}
+@container card (max-width:340px) {
+  .preview-card>footer {align-items:stretch;flex-direction:column;}
+  .preview-card .preview-use {width:100%;}
+}
+@container discovery (max-width:720px) {
+  .project-grid.discovery-grid {grid-template-columns:minmax(0,1fr);}
+}
+@media(pointer:coarse) {
+  .preview-card .preview-use {min-height:44px;}
+}

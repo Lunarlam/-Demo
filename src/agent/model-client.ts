@@ -25,7 +25,8 @@ export function modelClient(config:ModelConnection){
    if(config.protocol==='chat'){
     const deepseek=isDeepSeek(config);
     const {max_completion_tokens,...chatOptions}=options;
-    const request=deepseek?{...chatOptions,max_tokens:max_completion_tokens??options.max_tokens,reasoning_effort:config.reasoning||'none'}:{...options,...(config.reasoning&&config.reasoning!=='none'?{reasoning_effort:config.reasoning}:{})};
+    const thinkingForcedTool=deepseek&&config.reasoning&&config.reasoning!=='none'&&typeof chatOptions.tool_choice==='object';
+    const request=deepseek?{...chatOptions,max_tokens:max_completion_tokens??options.max_tokens,reasoning_effort:config.reasoning||'none',...(thinkingForcedTool?{tool_choice:'auto' as const}:{})}:{...options,...(config.reasoning&&config.reasoning!=='none'?{reasoning_effort:config.reasoning}:{})};
     if(onProgress){
      const stream=await client.chat.completions.create({...request,model:config.model,stream:true,stream_options:{include_usage:true}},{signal});
      message={role:'assistant',content:null,refusal:null};

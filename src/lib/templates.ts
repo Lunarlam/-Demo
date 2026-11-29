@@ -1,6 +1,6 @@
 import {taskBoardBrief, taskBoardDarkBrief} from './app-design';
 
-export type TemplatePreviewKind = 'tailadmin' | 'flowbite' | 'portfolio' | 'tasks' | 'ledger' | 'tasks-dark';
+export type TemplatePreviewKind = 'tailadmin' | 'flowbite' | 'portfolio' | 'tasks' | 'ledger' | 'tasks-dark' | 'signup' | 'habits' | 'game';
 
 export interface Template {
   id: string;

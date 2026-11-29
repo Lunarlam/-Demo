@@ -116,6 +116,56 @@ function DarkTasksPreview({label}: {label: string}) {
   </Frame>;
 }
 
+function SignupPreview({label}: {label: string}) {
+  return <Frame kind="signup" label={label} bg="#F8FAFC" border="#E2E8F0">
+    <rect x="0" y="0" width="800" height="58" fill="#FFFFFF"/><line x1="0" y1="58" x2="800" y2="58" stroke="#E2E8F0"/><rect x="36" y="18" width="20" height="20" rx="5" fill="#2563EB"/><text x="66" y="34" fontSize="15" fontWeight="700" fill="#0F172A">Forma Events</text>
+    {['活动', '议程', '关于'].map((item, i) => <text key={item} x={560 + i * 70} y="34" fontSize="11" fill={i === 0 ? '#2563EB' : '#64748B'}>{item}</text>)}
+    <rect x="64" y="84" width="672" height="350" rx="18" fill="#FFFFFF" stroke="#E2E8F0"/>
+    <path d="M82 84h224a18 18 0 0 1 18 18v314a18 18 0 0 1-18 18H82a18 18 0 0 1-18-18V102a18 18 0 0 1 18-18Z" fill="#EEF4FF"/>
+    <text x="94" y="132" fontSize="11" fontWeight="700" letterSpacing="2" fill="#2563EB">DESIGN MEETUP</text><text x="94" y="174" fontSize="24" fontWeight="700" fill="#0F172A">设计系统开放日</text><text x="94" y="204" fontSize="12" fill="#475569">从组件规范到产品体验</text>
+    <rect x="94" y="238" width="188" height="44" rx="8" fill="#FFFFFF" stroke="#DBEAFE"/><text x="110" y="257" fontSize="11" fontWeight="650" fill="#1E3A8A">2026.12.06 · 14:00</text><text x="110" y="274" fontSize="10" fill="#64748B">线上直播 · 免费参加</text>
+    <circle cx="120" cy="342" r="22" fill="#DBEAFE"/><text x="120" y="347" textAnchor="middle" fontSize="11" fontWeight="700" fill="#1D4ED8">40</text><text x="152" y="340" fontSize="12" fontWeight="650" fill="#0F172A">位设计同行</text><text x="152" y="358" fontSize="10" fill="#64748B">已确认参加</text>
+    <text x="360" y="132" fontSize="19" fontWeight="700" fill="#0F172A">报名信息</text><text x="360" y="156" fontSize="11" fill="#64748B">填写后即可获得入场链接。</text>
+    <text x="360" y="186" fontSize="11" fontWeight="600" fill="#334155">姓名</text><rect x="360" y="196" width="330" height="40" rx="7" fill="#F8FAFC" stroke="#CBD5E1"/><text x="376" y="221" fontSize="12" fill="#0F172A">林澈</text>
+    <text x="360" y="258" fontSize="11" fontWeight="600" fill="#334155">邮箱</text><rect x="360" y="268" width="330" height="40" rx="7" fill="#F8FAFC" stroke="#CBD5E1"/><text x="376" y="293" fontSize="12" fill="#0F172A">lin@example.com</text>
+    <text x="360" y="330" fontSize="11" fontWeight="600" fill="#334155">场次</text><rect x="360" y="340" width="330" height="40" rx="7" fill="#F8FAFC" stroke="#CBD5E1"/><text x="376" y="365" fontSize="12" fill="#0F172A">下午场 · 组件与协作</text>
+    <rect x="360" y="394" width="330" height="30" rx="7" fill="#ECFDF3"/><text x="376" y="414" fontSize="10" fontWeight="600" fill="#15803D">提交后将显示确认信息与入场链接</text>
+  </Frame>;
+}
+
+function HabitsPreview({label}: {label: string}) {
+  const days = ['一', '二', '三', '四', '五', '六', '日'];
+  const habits = ['阅读', '运动', '写作', '早睡'];
+  return <Frame kind="habits" label={label} bg="#F7F6F1" border="#E5E1D7">
+    <rect x="0" y="0" width="800" height="58" fill="#FFFFFF"/><line x1="0" y1="58" x2="800" y2="58" stroke="#E5E1D7"/><circle cx="36" cy="29" r="11" fill="#2F855A"/><text x="56" y="34" fontSize="15" fontWeight="700" fill="#243027">forma.</text><text x="680" y="34" fontSize="11" fill="#7B7D74">本周 · 11 月</text>
+    <text x="72" y="102" fontSize="24" fontWeight="650" fill="#243027">习惯打卡</text><text x="72" y="128" fontSize="12" fill="#7B7D74">把坚持变成看得见的连续。</text><rect x="650" y="86" width="78" height="34" rx="7" fill="#2F855A"/><text x="689" y="108" textAnchor="middle" fontSize="11" fontWeight="650" fill="#FFFFFF">新增习惯</text>
+    <rect x="72" y="152" width="656" height="300" rx="14" fill="#FFFFFF" stroke="#E5E1D7"/>
+    <text x="96" y="190" fontSize="11" fontWeight="650" fill="#7B7D74">本周习惯</text>{days.map((day, i) => <text key={day} x={300 + i * 66} y="190" textAnchor="middle" fontSize="10" fill="#7B7D74">{day}</text>)}
+    <line x1="96" y1="204" x2="704" y2="204" stroke="#EDEAE1"/>
+    {habits.map((habit, row) => <g key={habit}><text x="96" y={244 + row * 56} fontSize="13" fontWeight="600" fill="#243027">{habit}</text>{days.map((day, col) => {
+      const checked = (row + col) % 3 !== 1;
+      return <g key={day}><circle cx={300 + col * 66} cy={238 + row * 56} r="13" fill={checked ? '#DCF3E5' : '#F3F2EE'} stroke={checked ? '#8CCFA9' : '#E4E1D9'}/>{checked && <path d={`M${294 + col * 66} ${238 + row * 56} l4 4 l8 -9`} fill="none" stroke="#2F855A" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"/>}</g>;
+    })}<line x1="96" y1={270 + row * 56} x2="704" y2={270 + row * 56} stroke="#F0EEE7"/></g>)}
+    <line x1="96" y1="402" x2="704" y2="402" stroke="#EDEAE1"/><text x="96" y="430" fontSize="11" fill="#7B7D74">当前连续</text><text x="176" y="430" fontSize="15" fontWeight="700" fill="#2F855A">12 天</text><text x="280" y="430" fontSize="11" fill="#7B7D74">本周完成率</text><text x="376" y="430" fontSize="15" fontWeight="700" fill="#243027">76%</text><text x="704" y="430" textAnchor="end" fontSize="10" fill="#9A988F">数据自动保存</text>
+  </Frame>;
+}
+
+function GamePreview({label}: {label: string}) {
+  const values = [2, 0, 4, 8, 0, 16, 2, 0, 4, 32, 8, 2, 0, 2, 64, 4];
+  const palette: Record<number, string> = {2: '#EEE4DA', 4: '#EDE0C8', 8: '#F2B179', 16: '#F59563', 32: '#F67C5F', 64: '#F65E3B', 128: '#EDCF72'};
+  return <Frame kind="game" label={label} bg="#181A1D" border="#30343A">
+    <rect x="0" y="0" width="800" height="58" fill="#1E2125"/><line x1="0" y1="58" x2="800" y2="58" stroke="#30343A"/><text x="48" y="37" fontSize="21" fontWeight="700" fill="#F3F0E7">2048</text><text x="136" y="36" fontSize="11" fill="#8B8F94">合并数字，冲向 2048</text>
+    <rect x="560" y="12" width="92" height="36" rx="7" fill="#2A2E33"/><text x="606" y="27" textAnchor="middle" fontSize="9" fill="#9BA0A6">分数</text><text x="606" y="42" textAnchor="middle" fontSize="13" fontWeight="700" fill="#F3F0E7">1,284</text><rect x="664" y="12" width="92" height="36" rx="7" fill="#2A2E33"/><text x="710" y="27" textAnchor="middle" fontSize="9" fill="#9BA0A6">最佳</text><text x="710" y="42" textAnchor="middle" fontSize="13" fontWeight="700" fill="#E9B872">4,096</text>
+    <text x="400" y="92" textAnchor="middle" fontSize="12" fill="#9BA0A6">方向键或滑动移动方块</text>
+    <rect x="220" y="110" width="360" height="360" rx="12" fill="#25282D"/>
+    {values.map((value, i) => {
+      const row = Math.floor(i / 4), col = i % 4, x = 232 + col * 84, y = 122 + row * 84;
+      return <g key={i}><rect x={x} y={y} width="76" height="76" rx="8" fill={value ? palette[value] : '#30343A'}/>{value > 0 && <text x={x + 38} y={y + 47} textAnchor="middle" fontSize={value >= 64 ? 18 : 20} fontWeight="700" fill={value <= 4 ? '#776E65' : '#FFFFFF'}>{value}</text>}</g>;
+    })}
+    <text x="400" y="490" textAnchor="middle" fontSize="10" fill="#74797F">重新开始 · 胜利与失败状态 · 键盘与触控可用</text>
+  </Frame>;
+}
+
 export function TemplatePreview({kind, label}: {kind: TemplatePreviewKind; label: string}) {
   switch (kind) {
     case 'tailadmin': return <TailAdminPreview label={label}/>;
@@ -124,5 +174,8 @@ export function TemplatePreview({kind, label}: {kind: TemplatePreviewKind; label
     case 'tasks': return <TasksPreview label={label}/>;
     case 'ledger': return <LedgerPreview label={label}/>;
     case 'tasks-dark': return <DarkTasksPreview label={label}/>;
+    case 'signup': return <SignupPreview label={label}/>;
+    case 'habits': return <HabitsPreview label={label}/>;
+    case 'game': return <GamePreview label={label}/>;
   }
 }

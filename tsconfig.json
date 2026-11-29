@@ -47,7 +47,9 @@
     ".next-composer-polish-20261129/types/**/*.ts",
     ".next-composer-polish-20261129/dev/types/**/*.ts",
     ".next-templates-20261129/types/**/*.ts",
-    ".next-templates-20261129/dev/types/**/*.ts"
+    ".next-templates-20261129/dev/types/**/*.ts",
+    ".next-react-agent-20261129/types/**/*.ts",
+    ".next-react-agent-20261129/dev/types/**/*.ts"
   ],
   "exclude": [
     "node_modules",

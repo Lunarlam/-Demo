@@ -8,8 +8,8 @@ export type Files = Record<string,string>;
 export interface Artifact { js: string; css: string; }
 export interface Validation { types: boolean; build: boolean; business: 'not_tested'; }
 export interface Project { id:string; title:string; head:string|null; updated:number; }
-export interface Run { id:string; project_id:string; prompt:string; mode:'demo'|'model'; status:string; base:string|null; request_key:string; cancel:number; fence:number; lease:number; seq:number; calls:number; files:string; plan:string|null; error:string|null; created:number; skill_ids?:string; }
-export interface Version { id:string; project_id:string; parent:string|null; label:string; files:Files; artifact:Artifact; contract:Contract; report:Validation; created:number; mode:'demo'|'model'; }
+export interface Run { id:string; project_id:string; prompt:string; mode:'demo'|'model'|'react'; status:string; base:string|null; request_key:string; cancel:number; fence:number; lease:number; seq:number; calls:number; files:string; plan:string|null; error:string|null; created:number; skill_ids?:string; }
+export interface Version { id:string; project_id:string; parent:string|null; label:string; files:Files; artifact:Artifact; contract:Contract; report:Validation; created:number; mode:'demo'|'model'|'react'; }
 export interface RunEvent { run_id:string; seq:number; type:string; payload:Record<string,unknown>; created:number; }
 export interface Message { id:string; role:'user'|'assistant'; content:string; run_id:string|null; created:number; }
 export interface Snapshot { attachments?:(import('./attachments').AttachmentItem & {runId:string})[]; project:Project; messages:Message[]; runs:Run[]; events:RunEvent[]; versions:Omit<Version,'files'|'artifact'|'contract'>[]; }

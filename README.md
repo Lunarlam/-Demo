@@ -125,9 +125,9 @@ pnpm build
 ## 技术结构
 
 - UI：Next.js App Router + React，双栏工作区、Preview / Code / Version、手机预览。
-- Agent：LangGraph.js 管理 Planner → Builder → Verifier → Commit；验证失败最多修复两次。
-- Builder：OpenAI 官方 SDK 的受控工具循环；本版没有使用 LangChain createAgent 或多 Agent 并行。
-- 基础工具：list_files、read_files、write_files、delete_files、build_preview、finish；另有受限load_skill读取任务固定指引；只操作虚拟源码，不提供 shell、SQL 或安装依赖。可选 MCP 连接器属于另一层远程权限边界，不能据此宣称所有工具均无网络或写入能力；本轮未完成连接器权限审计。
+- Agent（生产路径）：显式 ReAct 循环。每次模型调用必须输出一个 `react_step`，包含用户可见的 Thought、Action 和参数；平台执行动作后把 Observation 追加回模型消息，并持久化 `react.thought / react.action / react.observation / react.final` 事件。模型可动态选择 plan、load_skill、read/write/delete_files、build_preview、observe_runtime、commit，最多 20 步。
+- 兼容模式：`model` 保留 LangGraph `StateGraph` 的 Planner → Builder → Verifier → Commit；`demo` 使用固定样例。生产 UI 默认创建 `react` 模式，不使用 `createReactAgent`、多 Agent 或 shell 执行器。
+- 基础工具：只操作虚拟源码，不提供 shell、SQL 或安装依赖；固定 React 依赖、数据 SDK 与路径/容量/依赖白名单。可选 MCP 连接器属于另一层远程权限边界，不能据此宣称所有工具均无网络或写入能力；本轮未完成连接器权限审计。
 - 编译：TypeScript 语义检查 + esbuild，固定 React 依赖与数据 SDK。
 - 数据：Node 内置 SQLite；默认 .data/builder.sqlite，DATABASE_PATH 可指定路径；WAL、短事务、匿名会话、乐观 revision。
 - Worker：独立进程、持久化队列、30 秒租约、5 秒心跳和 fence；浏览器关闭不取消任务。
@@ -146,8 +146,9 @@ pnpm build
 - iframe 为不透明来源，仅 allow-scripts allow-forms，**不允许 allow-same-origin、弹窗或顶层导航**。
 - allow-forms 仅用于触发表单交互；Runner CSP 的 form-action 'none' 禁止浏览器原生提交，connect-src 'none' 禁止直接联网。
 - 预览通过每个 iframe 专用 MessagePort 请求平台 CRUD；服务端再次检查会话归属、版本、契约和 revision。源码/产物不包含模型或数据库凭据。
+- 运行态观察由 Runner 通过同一 MessagePort 回报 ready/error、可见文本摘要和交互节点数，经 `/api/runs/:id/observe` 校验会话、项目归属和版本后写入 `run_events`；ReAct 的 `observe_runtime` 动作读取这些观察作为后续决策上下文。
 - iframe/CSP **不是 CPU/内存隔离**，也不是经过完整审计的 hostile-code 多租户沙箱。不要直接把此基础版开放为匿名公共服务。
-- 类型与构建通过不代表任意模型生成应用的业务验收通过；报告保留 business: not_tested。
+- 类型与构建通过不代表任意模型生成应用的业务验收通过；报告保留 business: not_tested。当前没有自动截图、DOM 驱动或业务测试工具，业务功能仍由用户按 plan.checks 在预览中验收。
 - Stop 每500ms检查取消状态，并向模型 HTTP 请求传递 AbortSignal；也在工具/提交边界检查取消与租约。TypeScript/esbuild 编译没有进程级强制终止。任务时限10分钟，不是 CPU/内存配额。
 - Worker 重启从已保存草稿重新运行图，不是 LangGraph checkpointer 的节点精确恢复。
 - SQLite 适合当前单机原型；不支持多主机共享本地文件或无持久磁盘的 Serverless 部署。

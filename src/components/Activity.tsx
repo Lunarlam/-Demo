@@ -4,7 +4,7 @@ import {Brain,Check,CheckCircle2,ChevronDown,Clock,FileCode2,FileSearch,Files,Fl
 import type {Run,RunEvent} from '../lib/contracts';
 import './activity.css';
 const statusNames:Record<string,string>={queued:'等待 Worker 接单',planning:'规划需求',generating:'生成应用代码',validating:'独立验证代码',repairing:'修复构建错误',completed:'版本已保存',failed:'任务失败',cancelled:'任务已停止'};
-const tools={list_files:{title:'查看项目文件',icon:Files},read_files:{title:'读取文件',icon:FileSearch},write_files:{title:'编写文件',icon:FileCode2},delete_files:{title:'删除草稿文件',icon:Trash2},build_preview:{title:'类型检查与预览构建',icon:Wrench},finish:{title:'提交最终验证',icon:Flag}};
+const tools={list_files:{title:'查看项目文件',icon:Files},read_files:{title:'读取文件',icon:FileSearch},write_files:{title:'编写文件',icon:FileCode2},delete_files:{title:'删除草稿文件',icon:Trash2},build_preview:{title:'类型检查与预览构建',icon:Wrench},finish:{title:'提交最终验证',icon:Flag},plan:{title:'确认需求规划',icon:CheckCircle2},observe_runtime:{title:'读取运行态观察',icon:Brain},commit:{title:'提交 ReAct 版本',icon:Flag}};
 type State='done'|'working'|'failed'|'stopped';
 const format=(value:unknown)=>JSON.stringify(value,null,2);
 export function formatDuration(ms:number){const seconds=Math.max(0,ms)/1000;return seconds<60?seconds.toFixed(1)+'s':Math.floor(seconds/60)+'分 '+Math.floor(seconds%60)+'秒';}
@@ -47,13 +47,13 @@ export function Activity({events,run,onOpenFile}:{events:RunEvent[];run?:Run;onO
   if(e.type==='tool.started')end=match(e,'tool.completed');
   if(e.type==='model.started')end=match(e,'model.usage')||match(e,'model.failed');
   if(end)consumed.add(end.seq);
-  if(!['tool.started','tool.completed','model.started','run.status','plan.ready','plan.invalid','model.retry','validation.report','workspace.prepared','context.loaded','skills.loaded','assistant.summary'].includes(e.type))return [];
+  if(!['tool.started','tool.completed','model.started','run.status','plan.ready','plan.invalid','model.retry','validation.report','workspace.prepared','context.loaded','skills.loaded','assistant.summary','react.thought','react.action','react.observation','react.final','runtime.observation','runtime.observation.loaded'].includes(e.type))return [];
   let state:State='done';
   if(e.type==='tool.started'||e.type==='model.started')state=end?(end.payload.ok===false||end.type==='model.failed'||end.payload.truncated?'failed':'done'):finished?(lastStatus==='cancelled'?'stopped':'failed'):'working';
   else if(e.type==='run.status'){
    end=ordered.find(x=>x.seq>e.seq&&x.type==='run.status');
    state=e.payload.status==='failed'?'failed':e.payload.status==='cancelled'?'stopped':e.payload.status==='completed'||end?'done':'working';
-  }else if(e.type==='tool.completed'&&e.payload.ok===false||e.type==='plan.invalid'||e.type==='validation.report'&&!e.payload.build)state='failed';
+  }else if(e.type==='tool.completed'&&e.payload.ok===false||e.type==='plan.invalid'||e.type==='validation.report'&&!e.payload.build||e.type==='react.observation'&&e.payload.ok===false||e.type==='runtime.observation'&&e.payload.status==='error')state='failed';
   return [{event:e,end,state}];
  });
  const completed=entries.filter(e=>e.state!=='working').length;
@@ -79,8 +79,18 @@ export function Activity({events,run,onOpenFile}:{events:RunEvent[];run?:Run;onO
    content=<details className="validation-card failed"><summary><XCircle size={15} aria-hidden="true"/><span>{e.payload.retrying?'规划格式未通过，进行一次修正':'规划修正未通过'}</span><ChevronDown size={13} aria-hidden="true"/></summary><Code value={String(e.payload.error)} label="规划错误"/></details>;
   }else if(e.type==='validation.report'){
    content=<details className={'validation-card '+state}><summary><Wrench size={15} aria-hidden="true"/><span>{e.payload.build?'类型检查与构建通过':'验证失败，准备修复'}</span><ChevronDown size={13} aria-hidden="true"/></summary><Code value={e.payload} label="验证报告"/></details>;
-  }else if(e.type==='workspace.prepared'||e.type==='context.loaded'||e.type==='skills.loaded'){
-   content=<div className="context-step"><p>{String(e.payload.summary)}</p>{Array.isArray(e.payload.paths)&&!!e.payload.paths.length&&<div className="context-files">{e.payload.paths.map(p=><button type="button" key={String(p)} disabled={!onOpenFile} onClick={()=>onOpenFile?.(String(p))}><FileCode2 size={14} aria-hidden="true"/><code>{String(p)}</code></button>)}</div>}</div>;
+  }else if(e.type==='workspace.prepared'||e.type==='context.loaded'||e.type==='skills.loaded'||e.type==='runtime.observation.loaded'){
+   content=<div className="context-step"><p>{String(e.payload.summary||(e.type==='runtime.observation.loaded'?'已读取历史运行态观察':'上下文已载入'))}</p>{Array.isArray(e.payload.paths)&&!!e.payload.paths.length&&<div className="context-files">{e.payload.paths.map(p=><button type="button" key={String(p)} disabled={!onOpenFile} onClick={()=>onOpenFile?.(String(p))}><FileCode2 size={14} aria-hidden="true"/><code>{String(p)}</code></button>)}</div>}</div>;
+  }else if(e.type==='react.thought'){
+   content=<details className={'tool-card '+state}><summary><Brain size={15} aria-hidden="true"/><span className="tool-title"><b>ReAct 第 {Number(e.payload.step)} 步 · 行动理由</b><small>用户可见的简短说明，不含内部思维链</small></span><span className="tool-state">{stateText}</span><ChevronDown size={13} aria-hidden="true"/></summary><p className="step-narration">{String(e.payload.thought)}</p></details>;
+  }else if(e.type==='react.action'){
+   content=<div className="context-step"><p>第 {Number(e.payload.step)} 步执行动作：<code>{String(e.payload.action)}</code></p></div>;
+  }else if(e.type==='react.observation'){
+   content=<details className={'tool-card '+state}><summary>{e.payload.ok===false?<XCircle size={15} aria-hidden="true"/>:<CheckCircle2 size={15} aria-hidden="true"/>}<span className="tool-title"><b>ReAct 第 {Number(e.payload.step)} 步 · 观察结果</b><small>{String(e.payload.action)}</small></span><span className="tool-state">{stateText}</span><ChevronDown size={13} aria-hidden="true"/></summary><Code value={e.payload.observation} label="ReAct 观察结果"/></details>;
+  }else if(e.type==='react.final'){
+   content=<details className="plan-card"><summary><Flag size={15} aria-hidden="true"/><span>ReAct 循环完成，版本已提交</span><ChevronDown size={13} aria-hidden="true"/></summary><p>{String(e.payload.final)}</p><p className="activity-hint">业务功能仍需在右侧预览按清单验收。</p></details>;
+  }else if(e.type==='runtime.observation'){
+   content=<details className={'tool-card '+state}><summary><Brain size={15} aria-hidden="true"/><span className="tool-title"><b>{e.payload.status==='error'?'预览报告运行错误':'预览已载入并回报观察'}</b><small>{String(e.payload.nodes||0)} 个可交互节点</small></span><span className="tool-state">{stateText}</span><ChevronDown size={13} aria-hidden="true"/></summary>{!!e.payload.message&&<p className="activity-error">{String(e.payload.message)}</p>}{!!e.payload.dom&&<Code value={String(e.payload.dom)} label="预览可见文本摘要"/>}</details>;
   }else if(e.type==='assistant.summary')content=<p className="step-narration">{String(e.payload.text)}</p>;
   else if(e.type==='model.retry')content=<p className="activity-retry">输出截断，预算从 {Number(e.payload.previousLimit).toLocaleString('en-US')} 增至 {Number(e.payload.limit).toLocaleString('en-US')} tokens 后重试，未执行残缺参数。</p>;
   else content=<div className="activity-item"><span>{statusNames[String(e.payload.status)]||String(e.payload.status)}</span>{!['completed','failed','cancelled'].includes(String(e.payload.status))&&<time>{duration}</time>}</div>;

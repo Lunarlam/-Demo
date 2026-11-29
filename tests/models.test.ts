@@ -160,6 +160,27 @@ test('真实协议驱动 Planner/Builder/Verifier/Repair/Commit，成功清除 R
  try{await executeRun(store.run(job.id));assert.equal(store.run(job.id).status,'completed');assert.equal(calls,3);assert.ok(store.events(job.id).some(x=>x.payload.status==='repairing'));assert.ok(store.project(pid,a).head);assert.equal(store.one<{cipher:string|null}>('SELECT cipher FROM run_model_settings WHERE run_id=?',job.id)!.cipher,null);assert.ok(!JSON.stringify(store.events(job.id)).includes(p.config.apiKey));}finally{await close(p.server);delete process.env.OPENAI_BASE_URL;}
 });
 
+test('ReAct Agent 显式执行 Thought/Action/Observation 并读取运行态观察',async()=>{
+ let calls=0;const plan={title:'ReAct 看板',summary:'显式思考、行动与观察',checks:['打开预览并确认页面已载入'],contract:{}};
+ const step=(index:number,thought:string,action:string,actionInput:unknown,final?:string)=>chat({role:'assistant',content:null,tool_calls:[tool('react_step',{thought,action,action_input:actionInput,...(final?{final}:{})},'react-'+index)]});
+ const p=await provider(()=>{calls++;if(calls===1)return step(calls,'先确认需求和数据契约','plan',{plan});if(calls===2)return step(calls,'写入最小 React 页面','write_files',{files:[{path:'App.tsx',content:'export default function App(){return <main>ReAct 看板</main>}'}]});if(calls===3)return step(calls,'读取最近运行态观察','observe_runtime',{});if(calls===4)return step(calls,'验证类型与构建','build_preview',{});return step(calls,'提交 ReAct 版本','commit',{},'完成');});
+ process.env.OPENAI_BASE_URL=p.config.baseURL;
+ const a=owner(),pid=project(a),job=store.createRun(pid,a,'ReAct 看板','react',randomUUID());store.exec('UPDATE runs SET fence=1,lease=? WHERE id=?',Date.now()+120000,job.id);
+ store.tx(()=>store.event(job.id,'runtime.observation',{versionId:randomUUID(),status:'ready',message:'',dom:'历史预览已载入',nodes:2}));
+ try{
+  await executeRun(store.run(job.id));const events=store.events(job.id),run=store.run(job.id);
+  assert.equal(calls,5);assert.equal(run.calls,5);assert.equal(run.status,'completed');assert.ok(store.project(pid,a).head);
+  assert.equal((p.requests[0].tool_choice as {function:{name:string}}).function.name,'react_step');
+  assert.ok(p.requests.every(request=>JSON.stringify(request.tools).includes('react_step')));
+  assert.ok(events.some(e=>e.type==='runtime.observation.loaded'));
+  assert.ok(events.some(e=>e.type==='plan.ready'));assert.ok(events.some(e=>e.type==='validation.report'&&e.payload.build));
+  assert.equal(events.filter(e=>e.type==='react.thought').length,5);assert.equal(events.filter(e=>e.type==='react.action').length,5);assert.equal(events.filter(e=>e.type==='react.observation').length,5);
+  assert.equal(events.filter(e=>e.type==='react.final').length,1);assert.ok(events.some(e=>e.type==='version.created'));assert.ok(events.some(e=>e.type==='tool.completed'&&e.payload.name==='commit'));
+  const observed=events.find(e=>e.type==='react.observation'&&e.payload.action==='observe_runtime')!;assert.equal((observed.payload.observation as {observations:unknown[]}).observations.length,1);
+  assert.equal(store.one<{cipher:string|null}>('SELECT cipher FROM run_model_settings WHERE run_id=?',job.id)!.cipher,null);assert.ok(!JSON.stringify(events).includes(p.config.apiKey));
+ }finally{await close(p.server);delete process.env.OPENAI_BASE_URL;}
+});
+
 
 test('DeepSeek 深度思考保留完整 reasoning_content 和工具历史，探测不强制工具名',async()=>{
  const p=await provider(()=>chat({role:'assistant',content:null,reasoning_content:'opaque-test-reasoning',tool_calls:[tool('connection_check',{ok:true})]}));

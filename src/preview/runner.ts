@@ -9,10 +9,11 @@ const bootstrap=`(()=>{
    pending.set(id,{resolve,reject,timer});port.postMessage({id,method,args});
   });
   port.onmessage=event=>{const m=event.data;const p=pending.get(m?.id);if(!p)return;clearTimeout(p.timer);pending.delete(m.id);m.error?p.reject(new Error(m.error)):p.resolve(m.result);};port.start();
-  window.addEventListener('error',e=>window.__APP_RPC__('error',{message:String(e.message).slice(0,2000)}).catch(()=>{}));
-  window.addEventListener('unhandledrejection',e=>window.__APP_RPC__('error',{message:String(e.reason?.message||e.reason).slice(0,2000)}).catch(()=>{}));
+  const observe=(status,message)=>window.__APP_RPC__('observe',{status,message:String(message||'').slice(0,2000),dom:String(document.body.innerText||'').slice(0,1200),nodes:document.querySelectorAll('button,input,[role="button"],[data-ui-id]').length}).catch(()=>{});
+  window.addEventListener('error',e=>{const message=String(e.message).slice(0,2000);window.__APP_RPC__('error',{message}).catch(()=>{});observe('error',message);});
+  window.addEventListener('unhandledrejection',e=>{const message=String(e.reason?.message||e.reason).slice(0,2000);window.__APP_RPC__('error',{message}).catch(()=>{});observe('error',message);});
   const css=document.createElement('style');css.textContent=event.data.css;document.head.append(css);
-  const url=URL.createObjectURL(new Blob([event.data.js],{type:'text/javascript'}));const script=document.createElement('script');script.src=url;script.onload=()=>URL.revokeObjectURL(url);script.onerror=()=>{URL.revokeObjectURL(url);window.__APP_RPC__('error',{message:'预览脚本加载失败'}).catch(()=>{});};document.body.append(script);
+  const url=URL.createObjectURL(new Blob([event.data.js],{type:'text/javascript'}));const script=document.createElement('script');script.src=url;script.onload=()=>{URL.revokeObjectURL(url);setTimeout(()=>observe('ready',''),400);};script.onerror=()=>{URL.revokeObjectURL(url);window.__APP_RPC__('error',{message:'预览脚本加载失败'}).catch(()=>{});observe('error','预览脚本加载失败');};document.body.append(script);
  });
 })();`;
 export function runnerResponse() {

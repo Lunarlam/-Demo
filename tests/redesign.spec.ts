@@ -97,7 +97,7 @@ test('任务示例填写具体设计规格，重设计确认后才调用模型�
  await dialog.getByRole('button',{name:'取消',exact:true}).click();expect(requests).toHaveLength(0);
  await action.click();await dialog.getByRole('button',{name:'开始重设计',exact:true}).click();
  await expect.poll(()=>requests.length).toBe(1);
- expect(requests[0].mode).toBe('model');expect(requests[0].prompt).toBe(redesignBrief);
+ expect(requests[0].mode).toBe('react');expect(requests[0].prompt).toBe(redesignBrief);
  await expect(dialog).toBeHidden();
  await page.setViewportSize({width:390,height:844});
  await action.click();await expect(dialog).toBeVisible();
