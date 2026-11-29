@@ -16,5 +16,6 @@ playwright-report
 data
 deploy/access.caddy
 demo-access.txt
+.ghcr-token
 source.tar.gz
 build.log

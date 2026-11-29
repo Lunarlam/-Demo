@@ -13,3 +13,4 @@ test-results/
 data/
 deploy/access.caddy
 demo-access.txt
+.ghcr-token

@@ -5,6 +5,11 @@ set -euo pipefail
 cd /opt/forma
 IMAGE='ghcr.io/lunarlam/forma-demo:main'
 
+# Optional: keep the GHCR package private by storing a read:packages token here (chmod 600).
+if [ -s /opt/forma/.ghcr-token ]; then
+  tr -d '\n' < /opt/forma/.ghcr-token | docker login ghcr.io -u lunarlam --password-stdin >/dev/null 2>&1 || true
+fi
+
 CURRENT=$(docker image inspect --format '{{.Id}}' forma-app:local 2>/dev/null || true)
 if ! docker pull "$IMAGE" >/dev/null 2>&1; then
   echo "$(date -Is) pull failed, keeping current image"
