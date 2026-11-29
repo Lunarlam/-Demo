@@ -2,6 +2,7 @@ import {test,expect} from '@playwright/test';
 import {redesignBrief,taskBoardBrief} from '../src/lib/app-design';
 
 test('任务示例填写具体设计规格，重设计确认后才调用模型任务接口',async({page})=>{
+ test.setTimeout(300000); // 16 个断点 × 折叠状态的大量布局断言，默认 120s 不够
  await page.emulateMedia({reducedMotion:'reduce'});
  const model={modelConfigured:true,source:'builtin',model:'test-model',builtin:{configured:true,model:'test-model',protocol:'chat',reasoning:'none'},custom:{configured:false,model:null,baseURL:'',protocol:'chat',reasoning:'none',hasKey:false}};
  const current={id:'test-space',name:'个人空间',is_default:1,created:0};

@@ -18,10 +18,12 @@ test('任务 CRUD、预览/代码切换、刷新、修改与恢复',async({page}
  page.on('pageerror',e=>errors.push(e.message));
  let releaseStatus!:()=>void;
  const statusReleased=new Promise<void>(resolve=>{releaseStatus=resolve;});
- await page.route('**/api/status',async route=>{
-  const response=await route.fetch();const status=await response.json();
+ // 模型名同时来自 Home 的 /api/status 与 ModelSettings 自己的 /api/model-settings；
+ // 夹具需覆盖两者并自带完整 ModelStatus，不依赖本地 .env.local 的真实模型配置。
+ const delayedModel={modelConfigured:true,vision:false,source:'builtin',model:'test-delayed-model',builtin:{configured:true,vision:false,model:'test-delayed-model',protocol:'chat',reasoning:'none'},custom:{configured:false,vision:false,model:null,baseURL:'',protocol:'chat',reasoning:'none',hasKey:false}};
+ await page.route(/\/api\/(status|model-settings)$/,async route=>{
   await statusReleased;
-  await route.fulfill({json:{...status,modelConfigured:true,model:'test-delayed-model'}});
+  await route.fulfill({json:delayedModel});
  });
  await page.goto('/');
  await page.getByRole('button',{name:'任务看板',exact:true}).first().click();
@@ -74,7 +76,7 @@ test('任务 CRUD、预览/代码切换、刷新、修改与恢复',async({page}
   const s=await (await page.request.get('/api/projects/'+pid)).json() as Snapshot;
   return s.project.head;
  }).not.toBe(original);
- await expect(app.locator('body')).toHaveCSS('background-color','rgb(23, 24, 32)');
+ await expect(app.locator('body')).toHaveCSS('background-color','rgb(23, 24, 32)',{timeout:60000}); // head 变化后 iframe 可能仍在加载新版本，给足刷新时间
  await expect(app.getByText('完成演示验证',{exact:true})).toBeVisible();
  await page.getByRole('button',{name:'版本',exact:true}).click();
  await page.locator('.version-card').last().getByRole('button',{name:'预览',exact:true}).click();

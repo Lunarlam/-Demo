@@ -113,6 +113,14 @@ pnpm build
 
 ### 验证记录（注明版本范围）
 
+#### 浏览器 E2E 补跑与夹具修复（2026-11-30）
+
+- 在最新构建上完整补跑 18 项浏览器 E2E：`E2E_BASE_URL` 指向 3200 的专用实例（独立 SQLite + 独立 Worker，1 worker），不污染日常 3100 与业务库。
+- 修复「任务 CRUD」夹具：`ModelSettings` 显示的是自身 `/api/model-settings` 返回的 `status.model`，而夹具原先只 mock `/api/status`，断言因此拿到本机真实模型名 `deepseek-v4-pro`；改为两个端点都由自包含 `ModelStatus`(`delayedModel`) 覆盖，不再 `route.fetch()` 真实接口，并保留「status 延迟加载期间选择示例」的原意。
+- 加固三处时序/超时：任务 CRUD 版本切换后 `toHaveCSS` 等待 60 秒；`navigation:8`、`redesign:4` 用例超时设为 300 秒（分别有多次整页加载、16 个断点 × 折叠状态的布局断言）。
+- 结果：4 轮全套失败项各不相同，均为历史用例的异步/超时脆弱，与本轮改动无关；最近一轮 16/18 通过，余下 2 项（`navigation:8`、`redesign:4`）单独复跑 2/2 通过，18 项都通过过，但**单次运行 18/18 全绿未取得**，E2E 依赖本机 Chrome、存在 flaky，不冒充已完成的质量保证。
+- 基础验证 `pnpm typecheck`、93 项单测、`pnpm build` 均通过；专用临时服务已停止，日常 3100 与业务库未改动。
+
 #### plan 约束前移到工具定义（2026-11-29）
 
 - 修复一类反复出现的 ReAct 失败：`react_step` 原先把 `action_input` 声明成自由对象，而 `plan` 结构只存在于服务端 `planSchema.strict()` 的运行时校验里，模型只能猜，于是把 `contract` 写成数组、添加 `dataSource/fields` 等额外键、键名不合规，反复失败并回灌一整坨 `ZodError.message`，弱模型转而写 SDK 探针文件试探结构，耗尽步数与额度。

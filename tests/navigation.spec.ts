@@ -6,6 +6,7 @@ async function choose(control:Locator,label:string,page:Page){
 }
 
 test('空间、文件夹、稳定项目链接与最近访问可用',async({page})=>{
+ test.setTimeout(300000); // 多次整页加载、多个对话框与空间/文件夹往返，默认 120s 会被整体超时打断
  await page.emulateMedia({reducedMotion:'reduce'});
  await page.goto('/');
  const sidebar=page.locator('.app-sidebar');
