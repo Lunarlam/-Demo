@@ -3,7 +3,7 @@ import {useEffect,useState} from 'react';
 import {Brain,Check,CheckCircle2,ChevronDown,Clock,FileCode2,FileSearch,Files,Flag,LoaderCircle,Terminal,Trash2,Wrench,XCircle} from 'lucide-react';
 import type {Run,RunEvent} from '../lib/contracts';
 import './activity.css';
-const statusNames:Record<string,string>={queued:'等待 Worker 接单',planning:'规划需求',generating:'生成应用代码',validating:'独立验证代码',repairing:'修复构建错误',completed:'版本已保存',failed:'任务失败',cancelled:'任务已停止'};
+const statusNames:Record<string,string>={queued:'等待 Worker 接单',chatting:'轻量回复',planning:'规划需求',generating:'生成应用代码',validating:'独立验证代码',repairing:'修复构建错误',completed:'版本已保存',failed:'任务失败',cancelled:'任务已停止'};
 const tools={list_files:{title:'查看项目文件',icon:Files},read_files:{title:'读取文件',icon:FileSearch},write_files:{title:'编写文件',icon:FileCode2},delete_files:{title:'删除草稿文件',icon:Trash2},build_preview:{title:'类型检查与预览构建',icon:Wrench},finish:{title:'提交最终验证',icon:Flag},plan:{title:'确认需求规划',icon:CheckCircle2},observe_runtime:{title:'读取运行态观察',icon:Brain},commit:{title:'提交 ReAct 版本',icon:Flag}};
 type State='done'|'working'|'failed'|'stopped';
 const format=(value:unknown)=>JSON.stringify(value,null,2);

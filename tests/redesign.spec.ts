@@ -113,3 +113,37 @@ test('任务示例填写具体设计规格，重设计确认后才调用模型�
  })).toBe(true);
  await page.screenshot({path:'test-results/responsive-workspace-mobile.png',animations:'disabled'});
 });
+
+test('构建档位选择器：默认自动、可切换、刷新保留，profile 随项目与任务请求下发',async({page})=>{
+ const model={modelConfigured:true,source:'builtin',model:'test-model',builtin:{configured:true,model:'test-model',protocol:'chat',reasoning:'none'},custom:{configured:false,model:null,baseURL:'',protocol:'chat',reasoning:'none',hasKey:false}};
+ const current={id:'test-space',name:'个人空间',is_default:1,created:0};
+ const posted:Record<string,unknown>[]=[];
+ await page.route('**/api/**',async route=>{
+  const request=route.request(),path=new URL(request.url()).pathname;
+  if(path==='/api/status'||path==='/api/model-settings')return route.fulfill({json:model});
+  if(path==='/api/navigation')return route.fulfill({json:{spaces:[current],current,folders:[],projects:[],recent:[]}});
+  if(path==='/api/connectors')return route.fulfill({json:{configured:false,connector:null,name:null,hasToken:false,note:null}});
+  if(path==='/api/skills')return route.fulfill({json:[]});
+  if(request.method()==='POST'&&path==='/api/projects'){
+   posted.push({kind:'project',...request.postDataJSON()});return route.fulfill({json:{projectId:'profile-project'}});
+  }
+  if(request.method()==='POST'&&path==='/api/projects/profile-project/runs'){
+   posted.push({kind:'run',...request.postDataJSON()});return route.fulfill({json:{id:'test-run'}});
+  }
+  return route.fulfill({status:404,json:{error:'测试未提供此资源'}});
+ });
+ await page.goto('/');
+ const picker=page.locator('select[aria-label="构建档位"]');
+ await expect(picker).toBeVisible();
+ await expect(picker).toHaveValue('auto');
+ await picker.selectOption('fast');
+ await expect(picker).toHaveValue('fast');
+ await page.reload();
+ await expect(page.locator('select[aria-label="构建档位"]')).toHaveValue('fast');
+ await page.getByRole('textbox',{name:'描述你想创建的应用'}).fill('做一个极简待办清单');
+ await page.getByRole('button',{name:'发送需求'}).click();
+ await expect.poll(()=>posted.length).toBe(2);
+ expect(posted.map(p=>p.kind)).toEqual(['project','run']);
+ expect(posted.map(p=>p.profile)).toEqual(['fast','fast']);
+ expect(posted.map(p=>p.mode)).toEqual(['react','react']);
+});

@@ -204,6 +204,39 @@ test('ReAct Agent 显式执行 Thought/Action/Observation 并读取运行态观�
  }finally{await close(p.server);delete process.env.OPENAI_BASE_URL;}
 });
 
+test('plan schema 前移到工具定义，非法规划回灌可操作示例后模型一步改对',async()=>{
+ const goodPlan={title:'任务看板',summary:'管理任务',checks:['新增任务后刷新保留'],contract:{tasks:{title:{type:'string',required:true},done:{type:'boolean',required:true,default:false}}}};
+ // 典型脑补：contract 写成数组、加 dataSource/fields 额外键、键名不合规。
+ const badPlan={title:'任务看板',summary:'管理任务',checks:[],contract:[],dataSource:'api',fields:[]};
+ const step=(index:number,thought:string,action:string,actionInput:unknown,final?:string)=>chat({role:'assistant',content:null,tool_calls:[tool('react_step',{thought,action,action_input:actionInput,...(final?{final}:{})},'react-'+index)]});
+ let calls=0;
+ const p=await provider(()=>{calls++;if(calls===1)return step(calls,'确认需求','plan',{plan:badPlan});if(calls===2)return step(calls,'按示例修正契约','plan',{plan:goodPlan});if(calls===3)return step(calls,'写入页面','write_files',{files:[{path:'App.tsx',content:'export default function App(){return <main>任务看板</main>}'}]});if(calls===4)return step(calls,'验证','build_preview',{});return step(calls,'提交','commit',{},'完成');});
+ process.env.OPENAI_BASE_URL=p.config.baseURL;
+ const a=owner(),pid=project(a),job=store.createRun(pid,a,'做一个任务看板','react',randomUUID());
+ store.exec('UPDATE runs SET fence=1,lease=? WHERE id=?',Date.now()+120000,job.id);
+ try{
+  await executeRun(store.run(job.id));const events=store.events(job.id),run=store.run(job.id);
+  assert.equal(run.status,'completed');assert.ok(store.project(pid,a).head);
+  // 工具定义里 action_input/plan/contract 有完整结构，不再是自由对象
+  const params=(p.requests[0].tools as {function:{parameters:Record<string,unknown>}}[])[0].function.parameters;
+  const props=params.properties as {action_input:{additionalProperties:boolean;properties:{plan:{properties:{contract:{type:string}}}}}};
+  assert.equal(props.action_input.additionalProperties,false);
+  assert.equal(props.action_input.properties.plan.properties.contract.type,'object');
+  assert.ok(JSON.stringify(params).includes('集合名'));
+  // 第一步 plan 失败：观察结果含可操作 hint + 最小合法示例，而非一坨转义 ZodError
+  const failed=events.find(e=>e.type==='react.observation'&&e.payload.ok===false&&e.payload.action==='plan')!;
+  const observation=failed.payload.observation as {error:string;hint:string;example:{plan:{contract:Record<string,unknown>}}};
+  assert.ok(observation.error.length<400); // 不再是超长转义 JSON
+  assert.ok(!observation.error.includes('\\"'));
+  assert.ok(observation.hint.includes('嵌套对象'));
+  assert.equal(typeof observation.example.plan.contract,'object');
+  assert.ok(!Array.isArray(observation.example.plan.contract));
+  // 模型第二步就用合法 plan 成功，没有写探针文件
+  assert.equal(calls,5);
+  assert.ok(!JSON.stringify(events).includes('AppRecord'));
+ }finally{await close(p.server);delete process.env.OPENAI_BASE_URL;}
+});
+
 
 test('DeepSeek 深度思考保留完整 reasoning_content 和工具历史，探测不强制工具名',async()=>{
  const p=await provider(()=>chat({role:'assistant',content:null,reasoning_content:'opaque-test-reasoning',tool_calls:[tool('connection_check',{ok:true})]}));
@@ -377,4 +410,66 @@ test('所选 Skills 的固定完整指引真实进入 Planner 与 Builder 协议
   const version=store.version(store.project(pid,a).head!,pid);assert.equal(Object.keys(version.files).length,6);
   assert.ok(!JSON.stringify(store.events(job.id)).includes(p.config.apiKey));
  }finally{await close(p.server);delete process.env.OPENAI_BASE_URL;}
+});
+
+test('档位快照：auto 对问候解析为 chat、显式 fast 覆盖、demo/model 不参与分发',()=>{
+ const a=owner();
+ const greeting=store.createRun(project(a),a,'你好','react',randomUUID());
+ assert.equal(store.runTier(greeting.id),'chat');
+ const edit=store.createRun(project(a),a,'你好','react',randomUUID(),undefined,[],'fast');
+ assert.equal(store.runTier(edit.id),'fast');
+ const demo=store.createRun(project(a),a,'你好','demo',randomUUID());
+ assert.equal(store.runTier(demo.id),'deep');
+ const old=store.createRun(project(a),a,'遗留任务','react',randomUUID());
+ store.exec('DELETE FROM run_tier WHERE run_id=?',old.id);
+ assert.equal(store.runTier(old.id),'deep'); // 缺快照的旧 Run 回退 deep，行为不变
+});
+
+test('chat 档：单次轻量调用、关闭思考、无工具/无工作区/无版本，写一条助手回复并清密钥',async()=>{
+ const p=await provider(()=>chat({role:'assistant',content:'你好！我是 Forma，可以帮你把想法变成小应用。'}));
+ const prevReason=process.env.OPENAI_REASONING_EFFORT;
+ process.env.OPENAI_BASE_URL=p.config.baseURL;process.env.OPENAI_REASONING_EFFORT='high';
+ const a=owner(),pid=project(a),job=store.createRun(pid,a,'你好','react',randomUUID());
+ store.exec('UPDATE runs SET fence=1,lease=? WHERE id=?',Date.now()+120000,job.id);
+ try{
+  assert.equal(store.runTier(job.id),'chat');
+  await executeRun(store.run(job.id));
+  const run=store.run(job.id),events=store.events(job.id);
+  assert.equal(run.status,'completed');assert.equal(run.calls,1);assert.equal(p.requests.length,1);
+  assert.equal((p.requests[0] as {tools?:unknown}).tools,undefined);
+  assert.ok(!JSON.stringify(p.requests[0]).includes('react_step'));
+  assert.equal((p.requests[0] as {reasoning_effort?:string}).reasoning_effort,undefined);
+  assert.ok(!events.some(e=>e.type==='workspace.prepared'||e.type==='context.loaded'));
+  assert.ok(!events.some(e=>e.type.startsWith('react.')));
+  assert.equal(store.project(pid,a).head,null);
+  const messages=store.all<{role:string;content:string}>('SELECT * FROM messages WHERE project_id=?',pid);
+  assert.equal(messages.filter(m=>m.role==='assistant').length,1);
+  assert.ok(messages.some(m=>m.content.includes('Forma')));
+  assert.equal(store.one<{cipher:string|null}>('SELECT cipher FROM run_model_settings WHERE run_id=?',job.id)!.cipher,null);
+ }finally{await close(p.server);delete process.env.OPENAI_BASE_URL;if(prevReason===undefined)delete process.env.OPENAI_REASONING_EFFORT;else process.env.OPENAI_REASONING_EFFORT=prevReason;}
+});
+
+test('fast 档：精简步数与预算、不读历史观察、关闭思考，仍能提交版本',async()=>{
+ let calls=0;const plan={title:'快速改动',summary:'把标题改小',checks:['确认标题已更新'],contract:{}};
+ const step=(index:number,thought:string,action:string,actionInput:unknown,final?:string)=>chat({role:'assistant',content:null,tool_calls:[tool('react_step',{thought,action,action_input:actionInput,...(final?{final}:{})},'react-'+index)]});
+ const p=await provider(()=>{calls++;if(calls===1)return step(calls,'先确认需求','plan',{plan});if(calls===2)return step(calls,'只改标题','write_files',{files:[{path:'App.tsx',content:'export default function App(){return <main>快速改动</main>}'}]});if(calls===3)return step(calls,'验证构建','build_preview',{});return step(calls,'提交','commit',{},'完成');});
+ const prevReason=process.env.OPENAI_REASONING_EFFORT;
+ process.env.OPENAI_BASE_URL=p.config.baseURL;process.env.OPENAI_REASONING_EFFORT='high';
+ const a=owner(),pid=project(a),job=store.createRun(pid,a,'把标题改小一点','react',randomUUID(),undefined,[],'fast');
+ store.exec('UPDATE runs SET fence=1,lease=? WHERE id=?',Date.now()+120000,job.id);
+ store.tx(()=>store.event(job.id,'runtime.observation',{versionId:randomUUID(),status:'ready',message:'',dom:'历史预览',nodes:2}));
+ try{
+  assert.equal(store.runTier(job.id),'fast');
+  await executeRun(store.run(job.id));
+  const run=store.run(job.id),events=store.events(job.id),req=p.requests[0];
+  assert.equal(run.status,'completed');assert.ok(store.project(pid,a).head);
+  assert.equal((req as {reasoning_effort?:string}).reasoning_effort,undefined);
+  assert.ok(Number((req as {max_completion_tokens?:number}).max_completion_tokens)<=8192);
+  const toolEnum=(req as {tools:{function:{parameters:{properties:{action:{enum:string[]}}}}}[]}).tools[0].function.parameters.properties.action.enum;
+  assert.ok(!toolEnum.includes('observe_runtime'));
+  assert.ok(!events.some(e=>e.type==='runtime.observation.loaded'));
+  const system=(req as {messages:{role:string;content:string}[]}).messages.find(m=>m.role==='system')!.content;
+  assert.ok(system.includes('最多6步'));
+  assert.equal(store.one<{cipher:string|null}>('SELECT cipher FROM run_model_settings WHERE run_id=?',job.id)!.cipher,null);
+ }finally{await close(p.server);delete process.env.OPENAI_BASE_URL;if(prevReason===undefined)delete process.env.OPENAI_REASONING_EFFORT;else process.env.OPENAI_REASONING_EFFORT=prevReason;}
 });
