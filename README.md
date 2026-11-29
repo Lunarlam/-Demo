@@ -1,6 +1,6 @@
 # Forma / 基础 AI 应用构建器
 
-一个可本地运行的 Atoms-like 原型：首页输入需求，进入左侧对话、右侧预览的工作区，查看代码和版本，并保存应用业务数据。采用原创名称与视觉，不包含原始笔试文档或 Atoms 私有代码。
+一个可本地运行的 Atoms-like 原型：首页输入需求，进入左侧对话、右侧预览的工作区，查看代码和版本，并保存应用业务数据。采用原创名称与视觉。
 
 交付说明见 [REPORT.md](REPORT.md)：在线地址、GitHub 链接、实现思路、验证范围、完成程度与后续优先级。线上实例与源码均已交付。
 
@@ -126,12 +126,12 @@ pnpm build
 - 修复一类反复出现的 ReAct 失败：`react_step` 原先把 `action_input` 声明成自由对象，而 `plan` 结构只存在于服务端 `planSchema.strict()` 的运行时校验里，模型只能猜，于是把 `contract` 写成数组、添加 `dataSource/fields` 等额外键、键名不合规，反复失败并回灌一整坨 `ZodError.message`，弱模型转而写 SDK 探针文件试探结构，耗尽步数与额度。
 - 现在把 `action_input`、`plan`、`contract`（集合名→字段名→`{type,required,default?}` 的嵌套对象）、键名规则和一个最小合法示例写进工具参数与 system prompt；失败回执改为「哪个字段错 / 期望什么 / 一个最小合法示例」，运行时 `strict()` 校验保留为防线。保留单 `react_step` 具名工具（不改成一动作一工具），以维持 DeepSeek 思考模式下的强制 `tool_choice` 兼容与既有事件/时间线。
 - 新增协议测试：验证工具定义含完整结构、非法规划回灌可操作示例后模型第二步即用合法 plan 成功；全量 `pnpm test`、`pnpm typecheck`、`pnpm build` 通过。
-- 诚实边界：OpenAI/DeepSeek 非 strict 模式的 function parameters 是提示性约束（strict structured outputs 不支持动态键名 `contract`），无法 100% 保证生成时绝不违规；本修复把错误压到极低，并让偶发错误一步即可改对。线上 deep 路径实测出现过 1 次 plan 参数不合规，靠回灌示例在下一步改对，未写探针文件、未耗尽步数，最终完成并保存版本——这正是该边界的真实表现，详见 REPORT 第 6 节。
+- 诚实边界：OpenAI/DeepSeek 非 strict 模式的 function parameters 是提示性约束（strict structured outputs 不支持动态键名 `contract`），无法 100% 保证生成时绝不违规；本修复把错误压到极低，并让偶发错误一步即可改对。线上 deep 路径实测出现过 1 次 plan 参数不合规，靠回灌示例在下一步改对，未写探针文件、未耗尽步数，最终完成并保存版本——这正是该边界的真实表现，详见 REPORT 第 8 节。
 
 #### 构建档位与意图路由（2026-11-29）
 
 - 新增纯函数路由 38 项单测（问候/致谢/能力询问/混合句/小改动/复杂新建/手动档覆盖/首次构建），以及 chat/fast/档位快照 3 项协议集成测试：chat 单次调用、无工具/无工作区/无版本、写助手回复并清密钥；fast 6 步、关闭思考、不读历史观察、仍能提交版本。全量 `pnpm test` 93 项、`pnpm typecheck` 与 `pnpm build` 通过，GitHub Actions `CI + Image #9`（`0db7534`）为 `success`。
-- 档位选择器浏览器用例已在最新构建上通过（默认自动、切换快速/深度、刷新保留、`profile` 随项目与任务请求下发）；线上真实供应商下 chat / fast / deep 三条路径已实测通过，合计 22 次真实模型调用，详见 REPORT 第 6 节。路由为确定性启发式，不额外新增模型请求。
+- 档位选择器浏览器用例已在最新构建上通过（默认自动、切换快速/深度、刷新保留、`profile` 随项目与任务请求下发）；线上真实供应商下 chat / fast / deep 三条路径已实测通过，合计 22 次真实模型调用，详见 REPORT 第 8 节。路由为确定性启发式，不额外新增模型请求。
 
 #### ReAct 循环预算收敛与运行态观察去重（2026-11-29）
 
@@ -239,7 +239,6 @@ location / {
 
 - 提交源码、依赖锁文件、README、REPORT与Skills许可；排除 `.env.local`、`.data`、`.next*`、测试产物/浏览器状态和原始任务文档。
 - 推送前检查实际暂存文件及敏感信息，按要求保证仓库可供评审访问。不要直接执行 `git add .` 后不审查就推送。
-- 部署成功后，把实际在线地址、GitHub链接及简要说明写入REPORT及提交文档的副本；检查访问权限后发送副本链接。
 - 线上实例已部署、GitHub 源码已推送；实际链接与验证结果见 REPORT.md。
 
 ## Git 与凭据
