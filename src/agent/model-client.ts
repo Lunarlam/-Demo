@@ -78,6 +78,7 @@ export function modelClient(config:ModelConnection){
     message={role:'assistant',content:response.output_text||null,refusal:null,tool_calls:response.output.filter(item=>item.type==='function_call').map(item=>({id:item.call_id,type:'function' as const,function:{name:item.name,arguments:item.arguments}}))};
     continuations.set(message,response.output.filter(item=>item.type==='message'||item.type==='reasoning'||item.type==='function_call'));
    }
+   if(message.tool_calls&&!message.tool_calls.length)delete (message as {tool_calls?:unknown}).tool_calls;
    if(JSON.stringify(message).includes(config.apiKey))throw new AppError('模型响应包含敏感信息，已拒绝保存');
    return {message,usage};
   }catch(error){if(signal?.aborted)throw new AppError('模型请求已停止',409);throw providerError(error);}
