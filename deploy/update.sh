@@ -6,7 +6,12 @@
 set -euo pipefail
 cd /opt/forma
 
-REMOTE=$(timeout 30 git ls-remote https://github.com/Lunarlam/-Demo.git refs/heads/main | cut -f1)
+REMOTE=''
+for _ in 1 2 3; do
+  REMOTE=$(timeout 60 git ls-remote https://github.com/Lunarlam/-Demo.git refs/heads/main 2>/dev/null | cut -f1 || true)
+  if [ -n "$REMOTE" ]; then break; fi
+  sleep 3
+done
 if [ -z "$REMOTE" ]; then
   echo "$(date -Is) cannot reach GitHub, keeping current image"
   exit 0

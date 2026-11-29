@@ -12,7 +12,7 @@ export class OutputLimitError extends AppError {
 export function isDeepSeek(config:ModelConnection){return !!config.baseURL&&new URL(config.baseURL).hostname==='api.deepseek.com';}
 export function providerError(error:unknown){
  if(error instanceof OpenAI.APIConnectionError)return new AppError('模型连接失败或超时，请检查网络与接口配置',502);
- if(error instanceof OpenAI.APIError){const status=error.status;return new AppError(status===401||status===403?'模型鉴权失败，请检查 API Key 和模型权限':status===404?'模型或接口路径不存在，请检查模型名、Base URL 和协议':status===429?'模型接口限流或余额不足，请稍后重试':status===400?'模型不支持当前请求参数，请检查协议及工具调用能力':'模型服务请求失败'+(status?'（HTTP '+status+'）':''),502);}
+ if(error instanceof OpenAI.APIError){const status=error.status;const detail=(error.message||'').replace(/\bsk-[A-Za-z0-9_-]{12,}\b/g,'[已隐藏密钥]').slice(0,300);if(detail)console.error('[model] upstream',status,detail);return new AppError(status===401||status===403?'模型鉴权失败，请检查 API Key 和模型权限':status===404?'模型或接口路径不存在，请检查模型名、Base URL 和协议':status===429?'模型接口限流或余额不足，请稍后重试':status===400?'模型不支持当前请求参数，请检查协议及工具调用能力':'模型服务请求失败'+(status?'（HTTP '+status+'）':''),502);}
  if(error instanceof AppError)return error;
  return new AppError('模型连接失败或超时，请检查网络与接口配置',502);
 }
