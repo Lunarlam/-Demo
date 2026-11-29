@@ -1,6 +1,7 @@
 'use client';
 import {useState,useEffect} from 'react';
 import {SlidersHorizontal} from 'lucide-react';
+import {SelectField} from './SelectField';
 import {profiles,type Profile} from '../lib/routing';
 import './profile.css';
 
@@ -21,5 +22,5 @@ export function useProfile():[Profile,(p:Profile)=>void]{
 
 // chat 不暴露给用户：它由「自动」档对明显非构建输入自动识别。
 export function ProfilePicker({value,onChange,disabled}:{value:Profile;onChange:(p:Profile)=>void;disabled?:boolean}){
- return <label className="profile-picker" title={hints[value]}><SlidersHorizontal size={14} aria-hidden="true"/><select aria-label="构建档位" value={value} disabled={disabled} onChange={e=>onChange(e.target.value as Profile)}>{profiles.map(p=><option key={p} value={p}>{labels[p]}</option>)}</select></label>;
+ return <div className="profile-picker" title={hints[value]}><SelectField label="构建档位" value={value} options={profiles.map(p=>({value:p,label:labels[p]}))} onChange={p=>onChange(p as Profile)} disabled={disabled} icon={<SlidersHorizontal size={14}/>}/></div>;
 }
