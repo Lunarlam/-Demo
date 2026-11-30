@@ -54,6 +54,7 @@
 .activity .validation-card>pre{margin:0 10px 10px}
 .activity .activity-item{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:37px;padding:6px 0;color:#b6adc6;font-size:12px}
 .activity .context-step>p,.activity .step-narration{margin:5px 0 8px;color:#bfb8cc;font-size:12px;line-height:1.8;white-space:pre-wrap;overflow-wrap:anywhere}
+.activity .tool-card>:is(p,pre){margin:8px 12px 10px}
 .activity .context-files{display:grid;gap:3px;border:1px solid #36313f;background:#1c1c22;border-radius:8px;padding:5px}
 .activity .context-files button,.activity .file-shortcuts button{display:flex;align-items:center;gap:7px;min-height:36px;text-align:left;padding:6px 9px;color:#c1b4d8;border-radius:5px;font-size:11px;overflow-wrap:anywhere}
 .activity .context-files button:disabled{opacity:1;cursor:default}
